@@ -134,16 +134,16 @@ export default function HomePage() {
       </div>
 
       {/* Events Grid/List */}
-      <div className={view === "grid" ? "grid gap-6 md:grid-cols-2" : "space-y-4"}>
+      <div className={view === "grid" ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
         {filtered.map((event) => (
           <article
             key={event.id}
-            className={`group overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${view === "list" ? "flex flex-col sm:flex-row" : ""}`}
+            className={`group overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${view === "list" ? "flex flex-col sm:flex-row" : "flex flex-col"}`}
             style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
           >
             <Link
               href={`/events/${event.id}`}
-              className={`relative block overflow-hidden ${view === "list" ? "sm:w-64 sm:shrink-0 aspect-video sm:aspect-auto" : "aspect-[16/10]"}`}
+              className={`relative block overflow-hidden ${view === "list" ? "aspect-video sm:w-64 sm:shrink-0 sm:aspect-auto" : "aspect-[4/3]"}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -151,6 +151,36 @@ export default function HomePage() {
                 alt={event.title}
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
               />
+              {/* Soft gradient fade into card surface */}
+              {view === "grid" ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
+                  style={{
+                    background:
+                      "linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--ps-surface) 38%, transparent) 42%, color-mix(in srgb, var(--ps-surface) 84%, transparent) 78%, var(--ps-surface) 100%)",
+                  }}
+                />
+              ) : (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:hidden"
+                    style={{
+                      background:
+                        "linear-gradient(to bottom, transparent 0%, var(--ps-surface) 100%)",
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 hidden w-20 sm:block"
+                    style={{
+                      background:
+                        "linear-gradient(to right, transparent 0%, var(--ps-surface) 100%)",
+                    }}
+                  />
+                </>
+              )}
               <span
                 className="absolute right-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium text-[#F8F6F1]"
                 style={{ backgroundColor: "rgba(26,22,21,0.74)" }}
@@ -159,26 +189,26 @@ export default function HomePage() {
               </span>
             </Link>
 
-            <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <Link href={`/events/${event.id}`} className="font-display text-2xl tracking-tight hover:underline">
+            <div className={`relative z-10 flex flex-1 flex-col justify-between gap-4 px-5 pb-5 ${view === "list" ? "pt-5" : "-mt-8 pt-2"}`}>
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0">
+                  <Link href={`/events/${event.id}`} className="font-display block truncate text-2xl tracking-tight hover:underline">
                     {event.title}
                   </Link>
                   <p className="mt-0.5 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
-                    {event.category} · {event.date} · Code <span className="font-mono font-semibold">{event.code}</span>
+                    {event.category} · {event.date} · <span className="font-mono font-semibold">{event.code}</span>
                   </p>
                 </div>
                 <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium"
                   style={{
                     backgroundColor: event.isPublic ? "var(--ps-primary-soft)" : "var(--ps-surface-low)",
                     borderColor: "var(--ps-border)",
                     color: event.isPublic ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
                   }}
                 >
-                  {!event.isPublic && <Lock className="h-3 w-3" />}
-                  {event.isPublic ? "Public Portfolio" : "Private"}
+                  {!event.isPublic && <Lock className="h-2.5 w-2.5" />}
+                  {event.isPublic ? "Public" : "Private"}
                 </span>
               </div>
 
