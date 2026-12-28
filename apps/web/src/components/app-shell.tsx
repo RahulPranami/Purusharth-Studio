@@ -1,16 +1,40 @@
 "use client";
 
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, useAuth, UserButton } from "@clerk/nextjs";
 import { Bell, Heart, Images, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStudioStore } from "./studio-store";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { isSignedIn } = useAuth();
   const { notifications, unreadCount, pendingCount, demoRole, markAllRead } = useStudioStore();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const isAuthRoute =
+    pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/sign-up") ||
+    pathname.startsWith("/sso-callback");
+
+  const isPublicHero = !isSignedIn && pathname === "/";
+
+  useEffect(() => {
+    if (!isPublicHero) {
+      setScrolled(false);
+      return;
+    }
+    const onScroll = () => setScrolled(window.scrollY > 72);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isPublicHero]);
+
+  if (isAuthRoute) {
+    return <>{children}</>;
+  }
 
   const navItems = [
     { href: "/", label: "Events", icon: Images },
@@ -19,75 +43,84 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...(demoRole !== "client" ? [{ href: "/admin", label: "Studio Console", icon: ShieldCheck, badge: pendingCount }] : []),
   ];
 
-  const isAuthRoute =
-    pathname.startsWith("/sign-in") ||
-    pathname.startsWith("/sign-up") ||
-    pathname.startsWith("/sso-callback");
-
-  if (isAuthRoute) {
-    return <>{children}</>;
-  }
+  const floatingTransparent = isPublicHero && !scrolled;
 
   return (
     <div className="min-h-screen flex flex-col">
       <header
-        className="sticky top-0 z-40 border-b backdrop-blur-md"
-        style={{ backgroundColor: "color-mix(in srgb, var(--ps-canvas) 90%, transparent)", borderColor: "var(--ps-border)" }}
+        className={`${
+          isPublicHero ? "fixed inset-x-0 top-0" : "sticky top-0 border-b backdrop-blur-md"
+        } z-40 transition-colors duration-300 ${
+          isPublicHero && scrolled ? "border-b backdrop-blur-md" : ""
+        }`}
+        style={{
+          background: floatingTransparent
+            ? "linear-gradient(to bottom, rgba(26,22,21,0.52) 0%, rgba(26,22,21,0) 100%)"
+            : "color-mix(in srgb, var(--ps-canvas) 88%, transparent)",
+          borderColor: floatingTransparent ? "transparent" : "var(--ps-border)",
+        }}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+        <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-6">
           <Link href="/" className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.jpg" alt="Purusharth Studio" className="h-9 w-9 rounded-full object-cover border" style={{ borderColor: "var(--ps-border)" }} />
-            <div className="leading-tight">
-              <span className="font-display block text-xl tracking-tight">Purusharth Studio</span>
-            </div>
+            <img
+              src="/logo.jpg"
+              alt="Purusharth Studio"
+              className={`h-9 w-9 rounded-full border object-cover transition ${
+                floatingTransparent ? "border-white/40" : ""
+              }`}
+              style={floatingTransparent ? undefined : { borderColor: "var(--ps-border)" }}
+            />
+            <span
+              className="font-display block text-xl tracking-tight transition-colors"
+              style={{ color: floatingTransparent ? "#F8F6F1" : "var(--ps-ink)" }}
+            >
+              Purusharth Studio
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">
-            {navItems.map((item) => {
-              const active = item.href === "/" ? pathname === "/" || pathname.startsWith("/events") : pathname.startsWith(item.href);
-              const Icon = item.icon;
-              const isAuthRoute =
-    pathname.startsWith("/sign-in") ||
-    pathname.startsWith("/sign-up") ||
-    pathname.startsWith("/sso-callback");
-
-  if (isAuthRoute) {
-    return <>{children}</>;
-  }
-
-  return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
-                  style={{
-                    backgroundColor: active ? "var(--ps-primary-soft)" : "transparent",
-                    color: active ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
-                  }}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="whitespace-nowrap">{item.label}</span>
-                  {"badge" in item && typeof item.badge === "number" && item.badge > 0 && (
-                    <span
-                      className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white"
-                      style={{ backgroundColor: "var(--ps-primary)" }}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+          {isSignedIn && (
+            <nav className="hidden items-center gap-1 md:flex">
+              {navItems.map((item) => {
+                const active = item.href === "/" ? pathname === "/" || pathname.startsWith("/events") : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
+                    style={{
+                      backgroundColor: active ? "var(--ps-primary-soft)" : "transparent",
+                      color: active ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
+                    }}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="whitespace-nowrap">{item.label}</span>
+                    {"badge" in item && typeof item.badge === "number" && item.badge > 0 && (
+                      <span
+                        className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: "var(--ps-primary)" }}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
 
           <div className="relative flex items-center gap-2">
             <Show when="signed-out">
               <SignInButton mode="redirect">
                 <button
                   type="button"
-                  className="rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
-                  style={{ backgroundColor: "var(--ps-primary)" }}
+                  className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
+                    floatingTransparent
+                      ? "border border-[#F8F6F1]/55 bg-[#1A1615]/30 text-[#F8F6F1] backdrop-blur-sm hover:bg-[#1A1615]/55"
+                      : "text-white hover:bg-[#73453E]"
+                  }`}
+                  style={floatingTransparent ? undefined : { backgroundColor: "var(--ps-primary)" }}
                 >
                   Sign In
                 </button>
@@ -95,26 +128,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Show>
             <Show when="signed-in">
               <UserButton />
+              <button
+                type="button"
+                onClick={() => setNotifOpen((o) => !o)}
+                aria-label="Notifications"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border transition hover:opacity-80"
+                style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white"
+                    style={{ backgroundColor: "var(--ps-primary)" }}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
             </Show>
-            <button
-              type="button"
-              onClick={() => setNotifOpen((o) => !o)}
-              aria-label="Notifications"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border transition hover:opacity-80"
-              style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span
-                  className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white"
-                  style={{ backgroundColor: "var(--ps-primary)" }}
-                >
-                  {unreadCount}
-                </span>
-              )}
-            </button>
 
-            {notifOpen && (
+            {isSignedIn && notifOpen && (
               <div
                 className="absolute right-0 top-12 w-80 rounded-2xl border p-4 shadow-xl"
                 style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
@@ -155,7 +188,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</main>
+      <main className={isPublicHero ? "w-full flex-1" : "mx-auto w-full max-w-6xl flex-1 px-5 py-8"}>
+        {children}
+      </main>
 
       <footer className="border-t py-6 text-center text-[11px] font-medium uppercase tracking-[0.16em]" style={{ borderColor: "var(--ps-border)", color: "var(--ps-ink-muted)" }}>
         Purusharth Studio

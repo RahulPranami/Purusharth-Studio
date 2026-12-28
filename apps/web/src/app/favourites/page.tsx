@@ -1,12 +1,35 @@
 "use client";
 
-import { Heart } from "lucide-react";
+import { SignInButton, useAuth } from "@clerk/nextjs";
+import { Heart, Lock } from "lucide-react";
 import Link from "next/link";
 import { useStudioStore } from "@/components/studio-store";
 
 export default function FavouritesPage() {
+  const { isLoaded, isSignedIn } = useAuth();
   const { photos, favouriteIds, toggleFavourite } = useStudioStore();
   const favs = photos.filter((p) => favouriteIds.includes(p.id) && p.moderationStatus === "approved");
+
+  if (!isLoaded) {
+    return <div className="h-64 animate-pulse rounded-2xl border" style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }} />;
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border p-10 text-center" style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}>
+        <Lock className="h-7 w-7" style={{ color: "var(--ps-primary)" }} />
+        <h1 className="font-display text-2xl">Sign in to view Favourites</h1>
+        <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+          Saved photos and album shortlists are private to your account.
+        </p>
+        <SignInButton mode="redirect">
+          <button type="button" className="rounded-full px-6 py-2.5 text-sm font-semibold text-white" style={{ backgroundColor: "var(--ps-primary)" }}>
+            Sign In
+          </button>
+        </SignInButton>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

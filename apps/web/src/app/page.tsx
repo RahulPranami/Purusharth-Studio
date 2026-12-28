@@ -1,14 +1,17 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { Grid2X2, List, Lock, QrCode, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuxuryQR } from "@/components/luxury-qr";
+import { PublicLanding } from "@/components/public-landing";
 import { useStudioStore, WebEvent } from "@/components/studio-store";
 
 const CATEGORIES = ["All", "Wedding", "Engagement", "Kanku Pagla"];
 
 export default function HomePage() {
+  const { isLoaded, isSignedIn } = useAuth();
   const { events, joinEventByCode } = useStudioStore();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
@@ -18,8 +21,12 @@ export default function HomePage() {
   const [joinError, setJoinError] = useState("");
   const [qrEvent, setQrEvent] = useState<WebEvent | null>(null);
 
+  const publicEvents = useMemo(() => events.filter((e) => e.isPublic), [events]);
+
   const filtered = useMemo(() => {
     return events.filter((e) => {
+      if (!isSignedIn && !e.isPublic) return false;
+      if (!isSignedIn) return true;
       const okCat = category === "All" || e.category === category;
       const okQ =
         !query.trim() ||
@@ -27,7 +34,11 @@ export default function HomePage() {
         e.code.toLowerCase().includes(query.trim().toLowerCase());
       return okCat && okQ;
     });
-  }, [events, category, query]);
+  }, [events, category, query, isSignedIn]);
+
+  if (!isLoaded || !isSignedIn) {
+    return <PublicLanding events={publicEvents} />;
+  }
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,33 +56,40 @@ export default function HomePage() {
       {/* Hero Header */}
       <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: "var(--ps-primary)" }}>
-            Private Event Archives
-          </p>
-          <h1 className="font-display mt-1 text-4xl tracking-tight md:text-5xl">Your Galleries</h1>
+          <h1 className="font-display text-4xl tracking-tight md:text-5xl">
+            {isSignedIn ? "Your Galleries" : "Portfolio"}
+          </h1>
+          {!isSignedIn && (
+            <p className="mt-1.5 text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+              Selected celebrations photographed by Purusharth Studio.
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setJoinOpen(true)}
-            className="flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
-            style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
-          >
-            <QrCode className="h-4 w-4" style={{ color: "var(--ps-primary)" }} />
-            Join with Code
-          </button>
-          <Link
-            href="/events/vidhi-raj?tab=matches"
-            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-            style={{ backgroundColor: "var(--ps-primary)" }}
-          >
-            <Sparkles className="h-4 w-4" />
-            Find My Photos
-          </Link>
-        </div>
+        {isSignedIn && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setJoinOpen(true)}
+              className="flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
+              style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
+            >
+              <QrCode className="h-4 w-4" style={{ color: "var(--ps-primary)" }} />
+              Join with Code
+            </button>
+            <Link
+              href="/events/vidhi-raj?tab=matches"
+              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ backgroundColor: "var(--ps-primary)" }}
+            >
+              <Sparkles className="h-4 w-4" />
+              Find My Photos
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Filters Toolbar */}
+      {/* Filters Toolbar (signed-in only) */}
+      {isSignedIn && (
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div className="flex flex-wrap items-center gap-2">
           {CATEGORIES.map((c) => {
@@ -132,6 +150,7 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Events Grid/List */}
       <div className={view === "grid" ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
@@ -196,32 +215,45 @@ export default function HomePage() {
                     {event.title}
                   </Link>
                   <p className="mt-0.5 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
-                    {event.category} · {event.date} · <span className="font-mono font-semibold">{event.code}</span>
+                    {event.category} · {event.date}
+                    {isSignedIn && (
+                      <>
+                        {" "}· <span className="font-mono font-semibold">{event.code}</span>
+                      </>
+                    )}
                   </p>
                 </div>
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium"
-                  style={{
-                    backgroundColor: event.isPublic ? "var(--ps-primary-soft)" : "var(--ps-surface-low)",
-                    borderColor: "var(--ps-border)",
-                    color: event.isPublic ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
-                  }}
-                >
-                  {!event.isPublic && <Lock className="h-2.5 w-2.5" />}
-                  {event.isPublic ? "Public" : "Private"}
-                </span>
+                {isSignedIn && (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium"
+                    style={{
+                      backgroundColor: event.isPublic ? "var(--ps-primary-soft)" : "var(--ps-surface-low)",
+                      borderColor: "var(--ps-border)",
+                      color: event.isPublic ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
+                    }}
+                  >
+                    {!event.isPublic && <Lock className="h-2.5 w-2.5" />}
+                    {event.isPublic ? "Public" : "Private"}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center justify-between border-t pt-3" style={{ borderColor: "var(--ps-border)" }}>
-                <button
-                  type="button"
-                  onClick={() => setQrEvent(event)}
-                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                  style={{ backgroundColor: "var(--ps-primary-soft)", color: "var(--ps-primary)" }}
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  QR Pass
-                </button>
+                {isSignedIn ? (
+                  <button
+                    type="button"
+                    onClick={() => setQrEvent(event)}
+                    className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                    style={{ backgroundColor: "var(--ps-primary-soft)", color: "var(--ps-primary)" }}
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    QR Pass
+                  </button>
+                ) : (
+                  <span className="text-xs" style={{ color: "var(--ps-ink-muted)" }}>
+                    Public showcase
+                  </span>
+                )}
                 <Link
                   href={`/events/${event.id}`}
                   className="text-xs font-semibold"

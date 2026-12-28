@@ -41,6 +41,7 @@ export default function ProfileScreen() {
     : 'Browsing public portfolios';
   const avatarUrl = (isSignedIn && user?.imageUrl) || FALLBACK_AVATAR;
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
   const activeFontTheme = getFontTheme(fontThemeId);
 
   const handleSignOut = async () => {
@@ -298,6 +299,51 @@ export default function ProfileScreen() {
                 </Pressable>
               </View>
             </View>
+
+            <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
+
+            <Pressable
+              onPress={() => setCloseFriendsOpen((prev) => !prev)}
+              style={styles.prefRow}>
+              <Ionicons name="heart-circle-outline" size={19} color={colors.inkSecondary} />
+              <View style={styles.prefTextCol}>
+                <Text
+                  style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
+                  Close Friends
+                </Text>
+                <Text
+                  style={[
+                    styles.prefSub,
+                    { color: colors.inkSecondary, fontFamily: fonts.body },
+                  ]}>
+                  View friends&apos; public photos
+                </Text>
+              </View>
+              <Ionicons
+                name={closeFriendsOpen ? 'chevron-up' : 'chevron-down'}
+                size={17}
+                color={colors.inkSecondary}
+              />
+            </Pressable>
+
+            {closeFriendsOpen && (
+              <View
+                style={{
+                  borderRadius: 12,
+                  padding: 12,
+                  gap: 6,
+                  backgroundColor: colors.surfaceLow,
+                }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink }}>
+                  Parth &amp; Prashansha · Engagement
+                </Text>
+                <Pressable onPress={() => router.push('/(app)/event/parth-prashansha')}>
+                  <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.primary }}>
+                    Open shared public gallery →
+                  </Text>
+                </Pressable>
+              </View>
+            )}
 
             <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
 

@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,7 +22,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
-import { brand, MaxContentWidth, Shadows } from '@/constants/theme';
+import { brand, MaxContentWidth } from '@/constants/theme';
 import { ONBOARDING_HERO_IMAGE } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -34,8 +34,8 @@ function GoogleMark() {
   );
 }
 
-type AuthStep = 'email' | 'code';
-type AuthFlowMode = 'sign-in' | 'sign-up';
+type AuthStep = 'form' | 'code';
+type AuthTab = 'sign-in' | 'sign-up';
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (!err) return fallback;
@@ -67,6 +67,102 @@ function isAccountNotFoundError(err: unknown): boolean {
   );
 }
 
+function OtpSixBoxes({
+  digits,
+  onChange,
+  disabled,
+  onComplete,
+  colors,
+  fonts,
+}: {
+  digits: string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+  onComplete: (code: string) => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+  fonts: ReturnType<typeof useTheme>['fonts'];
+}) {
+  const inputRefs = useRef<Array<ComponentRef<typeof TextInput> | null>>([]);
+  const [focused, setFocused] = useState<number | null>(null);
+
+  const handleChange = (index: number, raw: string) => {
+    const clean = raw.replace(/\D/g, '');
+    const next = [...digits];
+
+    if (!clean) {
+      next[index] = '';
+      onChange(next);
+      return;
+    }
+
+    if (clean.length > 1) {
+      clean
+        .slice(0, 6 - index)
+        .split('')
+        .forEach((d, offset) => {
+          next[index + offset] = d;
+        });
+      onChange(next);
+      inputRefs.current[Math.min(5, index + clean.length)]?.focus();
+      const joined = next.join('');
+      if (joined.length === 6) onComplete(joined);
+      return;
+    }
+
+    next[index] = clean[0];
+    onChange(next);
+    if (index < 5) inputRefs.current[index + 1]?.focus();
+    const joined = next.join('');
+    if (joined.length === 6) onComplete(joined);
+  };
+
+  const handleKeyPress = (index: number, key: string) => {
+    if (key === 'Backspace' && !digits[index] && index > 0) {
+      const next = [...digits];
+      next[index - 1] = '';
+      onChange(next);
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  return (
+    <View style={styles.otpRow}>
+      {Array.from({ length: 6 }).map((_, idx) => {
+        const isActive = focused === idx || Boolean(digits[idx]);
+        return (
+          <TextInput
+            key={idx}
+            ref={(el) => {
+              inputRefs.current[idx] = el;
+            }}
+            value={digits[idx]}
+            editable={!disabled}
+            onFocus={() => setFocused(idx)}
+            onBlur={() => setFocused(null)}
+            onChangeText={(text) => handleChange(idx, text)}
+            onKeyPress={({ nativeEvent }) => handleKeyPress(idx, nativeEvent.key)}
+            keyboardType="number-pad"
+            autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+            maxLength={6}
+            selectTextOnFocus
+            accessibilityLabel={`Digit ${idx + 1}`}
+            style={[
+              styles.otpBox,
+              {
+                color: colors.ink,
+                backgroundColor: colors.surface,
+                borderColor: isActive ? colors.primary : colors.borderStrong,
+                borderWidth: isActive ? 1.5 : 1,
+                fontFamily: fonts.bodyBold,
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 export default function SignInScreen() {
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
@@ -75,16 +171,25 @@ export default function SignInScreen() {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState<AuthStep>('email');
-  const [flowMode, setFlowMode] = useState<AuthFlowMode>('sign-in');
+  const [tab, setTab] = useState<AuthTab>('sign-in');
+  const [step, setStep] = useState<AuthStep>('form');
+  const [flowMode, setFlowMode] = useState<AuthTab>('sign-in');
+  const [usePasswordSignIn, setUsePasswordSignIn] = useState(false);
+
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [resendIn, setResendIn] = useState(0);
+
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  const heroHeight = Math.max(300, Math.min(410, Math.round(height * 0.43)));
+  const heroHeight = Math.max(210, Math.min(280, Math.round(height * 0.30)));
 
   useEffect(() => {
     if (Platform.OS === 'android') {
@@ -95,7 +200,22 @@ export default function SignInScreen() {
     }
   }, []);
 
-  const handleSendCode = async () => {
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const switchTab = (next: AuthTab) => {
+    setTab(next);
+    setFlowMode(next);
+    setStep('form');
+    setOtpDigits(['', '', '', '', '', '']);
+    setErrorMessage(null);
+    setInfoMessage(null);
+  };
+
+  const handleSubmitForm = async () => {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed || !trimmed.includes('@')) {
       setErrorMessage('Please enter a valid email address.');
@@ -104,23 +224,32 @@ export default function SignInScreen() {
 
     setErrorMessage(null);
     setInfoMessage(null);
-    setIsEmailLoading(true);
 
-    try {
-      // Try sign-in first (existing account)
-      const signInRes = await signIn.emailCode.sendCode({ emailAddress: trimmed });
-      if (!signInRes.error) {
-        setFlowMode('sign-in');
-        setStep('code');
-        setInfoMessage(`We sent a 6-digit code to ${trimmed}.`);
+    if (tab === 'sign-up') {
+      if (!firstName.trim()) {
+        setErrorMessage('Please enter your first name.');
         return;
       }
-
-      // If no account exists yet, automatically switch to sign-up (combined flow)
-      if (isAccountNotFoundError(signInRes.error)) {
-        const createRes = await signUp.create({ emailAddress: trimmed });
-        if (createRes.error) {
-          setErrorMessage(extractErrorMessage(createRes.error, 'Could not start sign-up.'));
+      if (password && password.length < 8) {
+        setErrorMessage('Password must be at least 8 characters.');
+        return;
+      }
+      setIsEmailLoading(true);
+      try {
+        const res = password
+          ? await signUp.password({
+              emailAddress: trimmed,
+              password,
+              firstName: firstName.trim(),
+              lastName: lastName.trim() || undefined,
+            })
+          : await signUp.create({
+              emailAddress: trimmed,
+              firstName: firstName.trim(),
+              lastName: lastName.trim() || undefined,
+            });
+        if (res.error) {
+          setErrorMessage(extractErrorMessage(res.error, 'Could not start sign-up.'));
           return;
         }
         const sendRes = await signUp.verifications.sendEmailCode();
@@ -130,10 +259,68 @@ export default function SignInScreen() {
         }
         setFlowMode('sign-up');
         setStep('code');
-        setInfoMessage(`New guest account created — check ${trimmed} for your 6-digit code.`);
+        setOtpDigits(['', '', '', '', '', '']);
+        setResendIn(30);
+        setInfoMessage(`We sent a 6-digit code to ${trimmed}.`);
+      } catch (err) {
+        setErrorMessage(extractErrorMessage(err, 'Could not start sign-up.'));
+      } finally {
+        setIsEmailLoading(false);
+      }
+      return;
+    }
+
+    if (usePasswordSignIn) {
+      if (!password) {
+        setErrorMessage('Please enter your password.');
         return;
       }
+      setIsEmailLoading(true);
+      try {
+        const res = await signIn.password({ identifier: trimmed, password });
+        if (res.error) {
+          setErrorMessage(extractErrorMessage(res.error, 'Incorrect email or password.'));
+          return;
+        }
+        if (signIn.status === 'complete') {
+          await signIn.finalize();
+          router.replace('/(app)/(tabs)');
+          return;
+        }
+        if (signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor') {
+          await signIn.mfa.sendEmailCode();
+          setFlowMode('sign-in');
+          setStep('code');
+          setResendIn(30);
+          setInfoMessage(`New device check — enter the 6-digit code sent to ${trimmed}.`);
+          return;
+        }
+        setErrorMessage('Additional verification required. Try email code instead.');
+      } catch (err) {
+        setErrorMessage(extractErrorMessage(err, 'Could not sign in.'));
+      } finally {
+        setIsEmailLoading(false);
+      }
+      return;
+    }
 
+    setIsEmailLoading(true);
+    try {
+      const signInRes = await signIn.emailCode.sendCode({ emailAddress: trimmed });
+      if (!signInRes.error) {
+        setFlowMode('sign-in');
+        setStep('code');
+        setOtpDigits(['', '', '', '', '', '']);
+        setResendIn(30);
+        setInfoMessage(`We sent a 6-digit code to ${trimmed}.`);
+        return;
+      }
+      if (isAccountNotFoundError(signInRes.error)) {
+        setTab('sign-up');
+        setFlowMode('sign-up');
+        setInfoMessage('No account found — finish creating one below.');
+        return;
+      }
       setErrorMessage(extractErrorMessage(signInRes.error, 'Could not send verification code.'));
     } catch (err) {
       setErrorMessage(extractErrorMessage(err, 'Could not send verification code.'));
@@ -142,10 +329,10 @@ export default function SignInScreen() {
     }
   };
 
-  const handleVerifyCode = async () => {
-    const digits = code.replace(/\D/g, '').trim();
+  const handleVerifyDigits = async (digitsStr: string) => {
+    const digits = digitsStr.replace(/\D/g, '').trim();
     if (digits.length < 6) {
-      setErrorMessage('Please enter the 6-digit code from your email.');
+      setErrorMessage('Please enter all 6 digits from your email.');
       return;
     }
 
@@ -155,7 +342,9 @@ export default function SignInScreen() {
 
     try {
       if (flowMode === 'sign-in') {
-        const verifyRes = await signIn.emailCode.verifyCode({ code: digits });
+        const verifyRes = usePasswordSignIn
+          ? await signIn.mfa.verifyEmailCode({ code: digits })
+          : await signIn.emailCode.verifyCode({ code: digits });
         if (verifyRes.error) {
           setErrorMessage(extractErrorMessage(verifyRes.error, 'Invalid or expired code.'));
           return;
@@ -187,13 +376,34 @@ export default function SignInScreen() {
         }
         const missing = signUp.missingFields?.join(', ');
         setErrorMessage(
-          missing
-            ? `Additional fields required: ${missing}.`
-            : 'Please complete verification and try again.'
+          missing ? `Additional fields required: ${missing}.` : 'Please complete verification and try again.'
         );
       }
     } catch (err) {
       setErrorMessage(extractErrorMessage(err, 'Verification failed. Please try again.'));
+    } finally {
+      setIsEmailLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resendIn > 0 || isEmailLoading) return;
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setIsEmailLoading(true);
+    try {
+      if (flowMode === 'sign-up') {
+        await signUp.verifications.sendEmailCode();
+      } else if (usePasswordSignIn) {
+        await signIn.mfa.sendEmailCode();
+      } else {
+        await signIn.emailCode.sendCode({ emailAddress: email.trim().toLowerCase() });
+      }
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendIn(30);
+      setInfoMessage('A fresh 6-digit code is on its way.');
+    } catch (err) {
+      setErrorMessage(extractErrorMessage(err, 'Could not resend code.'));
     } finally {
       setIsEmailLoading(false);
     }
@@ -207,58 +417,39 @@ export default function SignInScreen() {
 
     try {
       const redirectUrl = AuthSession.makeRedirectUri({ path: 'sso-callback' });
-      const { createdSessionId, signUp: ssoSignUp, authSessionResult } =
-        await startSSOFlow({
-          strategy: 'oauth_google',
-          redirectUrl,
-          oidcPrompt: 'select_account',
-          authSessionOptions: { showInRecents: false },
-        });
+      const { createdSessionId, signUp: ssoSignUp, authSessionResult } = await startSSOFlow({
+        strategy: 'oauth_google',
+        redirectUrl,
+        oidcPrompt: 'select_account',
+        authSessionOptions: { showInRecents: false },
+      });
 
       if (createdSessionId) {
         router.replace('/(app)/(tabs)');
         return;
       }
-
       if (ssoSignUp?.status === 'missing_requirements') {
-        setErrorMessage(
-          'Your Google account needs an additional required field before continuing.'
-        );
+        setErrorMessage('Your Google account needs an additional required field before continuing.');
         return;
       }
-
       if (
         authSessionResult &&
         authSessionResult.type !== 'success' &&
         authSessionResult.type !== 'cancel' &&
         authSessionResult.type !== 'dismiss'
       ) {
-        setErrorMessage(
-          `Google didn't return to the app (${redirectUrl}). Use Email Code above, or add this URL in Clerk Dashboard → Redirect URLs.`
-        );
-      } else if (authSessionResult?.type === 'success' && !createdSessionId) {
-        setErrorMessage(
-          `Redirect returned without a session. Add "${redirectUrl}" to Clerk Dashboard → Developers → Redirect URLs, or sign in with Email Code above.`
-        );
+        setErrorMessage(`Google didn't return to the app. Use Email Code above instead.`);
       }
     } catch (err) {
       setErrorMessage(
-        extractErrorMessage(
-          err,
-          'Could not complete Google Sign-In. Please use Email Code above or try again.'
-        )
+        extractErrorMessage(err, 'Could not complete Google Sign-In. Please use Email Code above.')
       );
     } finally {
       setIsGoogleLoading(false);
     }
   };
 
-  const resetToEmail = () => {
-    setStep('email');
-    setCode('');
-    setErrorMessage(null);
-    setInfoMessage(null);
-  };
+  const busy = isEmailLoading || isGoogleLoading;
 
   return (
     <KeyboardAvoidingView
@@ -270,8 +461,8 @@ export default function SignInScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
         <View style={[styles.container, { backgroundColor: colors.canvas }]}>
-          {/* 1. Purusharth Studio Editorial Hero */}
-          <View style={[styles.hero, { height: heroHeight, backgroundColor: colors.canvas }]}>
+          {/* Pure Editorial Top Photo dissolving seamlessly into warm ivory */}
+          <View style={[styles.hero, { height: heroHeight }]}>
             <Image
               source={{ uri: ONBOARDING_HERO_IMAGE }}
               style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
@@ -281,268 +472,342 @@ export default function SignInScreen() {
             <LinearGradient
               colors={[
                 'rgba(248,246,241,0)',
-                'rgba(248,246,241,0.12)',
-                'rgba(248,246,241,0.82)',
+                'rgba(248,246,241,0.18)',
+                'rgba(248,246,241,0.84)',
                 colors.canvas,
               ]}
-              locations={[0, 0.36, 0.74, 1]}
+              locations={[0, 0.42, 0.8, 1]}
               style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
             />
-
-            <View
-              style={[
-                styles.heroContent,
-                { paddingTop: Math.max(insets.top + 14, 24) },
-              ]}>
-              <View style={styles.logoRing}>
-                <StudioLogo size={54} />
-              </View>
-              <View style={styles.heroText}>
-                <Text style={[styles.heroBrand, { fontFamily: fonts.display, color: colors.ink }]}>
-                  {brand.name}
-                </Text>
-                <Text style={[styles.heroSubtitle, { fontFamily: fonts.body, color: colors.inkSecondary }]}>
-                  Heirloom photography, kept private.
-                </Text>
-              </View>
-            </View>
           </View>
 
-          {/* 2. Seamless Atelier Auth Canvas */}
-          <View
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: colors.canvas,
-                paddingBottom: Math.max(insets.bottom + 20, 28),
-              },
-            ]}>
-            <View style={styles.sheetTop}>
-              <View style={styles.copyBlock}>
-                <Text style={[styles.heading, { color: colors.ink, fontFamily: fonts.display }]}>
-                  {step === 'email' ? 'Open your gallery' : 'Verify your email'}
-                </Text>
-                <Text
-                  style={[styles.subtext, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                  {step === 'email'
-                    ? 'Continue with Google or get a 6-digit code in your inbox.'
-                    : `Enter the 6-digit verification code sent to ${email.trim().toLowerCase()}.`}
+          {/* Centered Logo directly above the auth form */}
+          <View style={[styles.body, { paddingBottom: Math.max(insets.bottom + 20, 28) }]}>
+            <View style={styles.brandHeader}>
+              <View
+                style={[
+                  styles.logoRing,
+                  { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+                ]}>
+                <StudioLogo size={54} />
+              </View>
+              <Text style={[styles.brandName, { fontFamily: fonts.display, color: colors.ink }]}>
+                {brand.name}
+              </Text>
+              <Text style={[styles.heading, { fontFamily: fonts.display, color: colors.ink }]}>
+                {step === 'code'
+                  ? 'Verify your email'
+                  : tab === 'sign-up'
+                    ? 'Create your account'
+                    : 'Welcome back'}
+              </Text>
+              <Text style={[styles.subtext, { fontFamily: fonts.body, color: colors.inkSecondary }]}>
+                {step === 'code'
+                  ? `Enter the 6-digit code sent to ${email.trim().toLowerCase()}.`
+                  : tab === 'sign-up'
+                    ? 'Set up your guest account to unlock private galleries.'
+                    : 'Sign in to open your private wedding & event galleries.'}
+              </Text>
+            </View>
+
+            {/* Segmented Sign in / Create account */}
+            {step === 'form' && (
+              <View
+                style={[
+                  styles.segment,
+                  { backgroundColor: colors.surfaceLow, borderColor: colors.border },
+                ]}>
+                {(['sign-in', 'sign-up'] as const).map((item) => {
+                  const active = tab === item;
+                  return (
+                    <Pressable
+                      key={item}
+                      onPress={() => switchTab(item)}
+                      style={[
+                        styles.segmentBtn,
+                        active && { backgroundColor: colors.surface },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.segmentText,
+                          {
+                            color: active ? colors.ink : colors.inkSecondary,
+                            fontFamily: fonts.bodySemiBold,
+                          },
+                        ]}>
+                        {item === 'sign-in' ? 'Sign in' : 'Create account'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {infoMessage && (
+              <View style={[styles.infoBox, { backgroundColor: colors.successBg }]}>
+                <Ionicons name="checkmark-circle-outline" size={16} color={colors.success} />
+                <Text style={[styles.infoText, { color: colors.success, fontFamily: fonts.bodyMedium }]}>
+                  {infoMessage}
                 </Text>
               </View>
+            )}
 
-              {infoMessage && (
-                <View style={[styles.infoBox, { backgroundColor: colors.successBg }]}>
-                  <Ionicons name="checkmark-circle-outline" size={16} color={colors.success} />
-                  <Text style={[styles.infoText, { color: colors.success, fontFamily: fonts.bodyMedium }]}>
-                    {infoMessage}
+            {errorMessage && (
+              <View style={[styles.errorBox, { backgroundColor: colors.dangerBg }]}>
+                <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+                <Text style={[styles.errorText, { color: colors.danger, fontFamily: fonts.bodyMedium }]}>
+                  {errorMessage}
+                </Text>
+              </View>
+            )}
+
+            {step === 'form' ? (
+              <View style={styles.formBlock}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={handleGoogleSignIn}
+                  style={({ pressed }) => [
+                    styles.googleBtn,
+                    { borderColor: colors.borderStrong, backgroundColor: colors.surface },
+                    pressed && { opacity: 0.85 },
+                    busy && styles.btnDisabled,
+                  ]}>
+                  {isGoogleLoading ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <GoogleMark />
+                  )}
+                  <Text style={[styles.googleBtnText, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
+                    {isGoogleLoading ? 'Opening Google...' : 'Continue with Google'}
                   </Text>
+                </Pressable>
+
+                <View style={styles.dividerRow}>
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                  <Text style={[styles.dividerText, { color: colors.inkMuted, fontFamily: fonts.body }]}>
+                    or with email
+                  </Text>
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                 </View>
-              )}
 
-              {errorMessage && (
-                <View style={[styles.errorBox, { backgroundColor: colors.dangerBg }]}>
-                  <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-                  <Text style={[styles.errorText, { color: colors.danger, fontFamily: fonts.bodyMedium }]}>
-                    {errorMessage}
-                  </Text>
-                </View>
-              )}
-
-              {/* Email OTP Form (works directly inside Expo Go & all platforms) */}
-              {step === 'email' ? (
-                <View style={styles.formBlock}>
-                  <Text
-                    style={[
-                      styles.inputLabel,
-                      { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold },
-                    ]}>
-                    EMAIL ADDRESS
-                  </Text>
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="you@example.com"
-                    placeholderTextColor={colors.inkMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    autoComplete="email"
-                    returnKeyType="send"
-                    onSubmitEditing={handleSendCode}
-                    style={[
-                      styles.input,
-                      {
-                        color: colors.ink,
-                        backgroundColor: colors.surface,
-                        borderColor: colors.borderStrong,
-                        fontFamily: fonts.bodyMedium,
-                      },
-                    ]}
-                  />
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue with Email"
-                    disabled={isEmailLoading || isGoogleLoading}
-                    onPress={handleSendCode}
-                    style={({ pressed }) => [
-                      styles.primaryBtn,
-                      { backgroundColor: colors.primary },
-                      pressed && !isEmailLoading && styles.btnPressed,
-                      (isEmailLoading || isGoogleLoading) && styles.btnDisabled,
-                    ]}>
-                    {isEmailLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
-                    )}
-                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                      {isEmailLoading ? 'Sending code...' : 'Continue with Email'}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={styles.formBlock}>
-                  <Text
-                    style={[
-                      styles.inputLabel,
-                      { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold },
-                    ]}>
-                    VERIFICATION CODE
-                  </Text>
-                  <TextInput
-                    value={code}
-                    onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="123456"
-                    placeholderTextColor={colors.inkMuted}
-                    keyboardType="number-pad"
-                    autoComplete="one-time-code"
-                    returnKeyType="done"
-                    onSubmitEditing={handleVerifyCode}
-                    style={[
-                      styles.codeInput,
-                      {
-                        color: colors.ink,
-                        backgroundColor: colors.surface,
-                        borderColor: colors.borderStrong,
-                        fontFamily: fonts.bodyBold,
-                      },
-                    ]}
-                  />
-
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isEmailLoading}
-                    onPress={handleVerifyCode}
-                    style={({ pressed }) => [
-                      styles.primaryBtn,
-                      { backgroundColor: colors.primary },
-                      pressed && !isEmailLoading && styles.btnPressed,
-                      isEmailLoading && styles.btnDisabled,
-                    ]}>
-                    {isEmailLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-                    )}
-                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                      {isEmailLoading ? 'Verifying...' : 'Verify & Sign In'}
-                    </Text>
-                  </Pressable>
-
-                  <View style={styles.codeActions}>
-                    <Pressable onPress={resetToEmail}>
-                      <Text
-                        style={[
-                          styles.linkAction,
-                          { color: colors.inkSecondary, fontFamily: fonts.bodyMedium },
-                        ]}>
-                        Change email
+                {tab === 'sign-up' && (
+                  <View style={styles.nameRow}>
+                    <View style={styles.nameCol}>
+                      <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                        First name
                       </Text>
-                    </Pressable>
-                    <Pressable onPress={handleSendCode} disabled={isEmailLoading}>
-                      <Text
+                      <TextInput
+                        value={firstName}
+                        onChangeText={setFirstName}
+                        placeholder="Dhaval"
+                        placeholderTextColor={colors.inkMuted}
+                        autoComplete="given-name"
                         style={[
-                          styles.linkAction,
-                          { color: colors.primary, fontFamily: fonts.bodySemiBold },
-                        ]}>
-                        Resend code
+                          styles.input,
+                          {
+                            color: colors.ink,
+                            backgroundColor: colors.surface,
+                            borderColor: colors.borderStrong,
+                            fontFamily: fonts.bodyMedium,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <View style={styles.nameCol}>
+                      <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                        Last name
                       </Text>
-                    </Pressable>
+                      <TextInput
+                        value={lastName}
+                        onChangeText={setLastName}
+                        placeholder="Patel"
+                        placeholderTextColor={colors.inkMuted}
+                        autoComplete="family-name"
+                        style={[
+                          styles.input,
+                          {
+                            color: colors.ink,
+                            backgroundColor: colors.surface,
+                            borderColor: colors.borderStrong,
+                            fontFamily: fonts.bodyMedium,
+                          },
+                        ]}
+                      />
+                    </View>
                   </View>
-                </View>
-              )}
+                )}
 
-              {/* Divider + Google OAuth Option */}
-              {step === 'email' && (
-                <>
-                  <View style={styles.dividerRow}>
-                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                  Email address
+                </Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.inkMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  autoComplete="email"
+                  style={[
+                    styles.input,
+                    {
+                      color: colors.ink,
+                      backgroundColor: colors.surface,
+                      borderColor: colors.borderStrong,
+                      fontFamily: fonts.bodyMedium,
+                    },
+                  ]}
+                />
+
+                {(tab === 'sign-up' || usePasswordSignIn) && (
+                  <>
+                    <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                      {tab === 'sign-up' ? 'Password (optional, min 8 chars)' : 'Password'}
+                    </Text>
+                    <View style={styles.passwordWrap}>
+                      <TextInput
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="••••••••"
+                        placeholderTextColor={colors.inkMuted}
+                        secureTextEntry={!showPassword}
+                        autoComplete={tab === 'sign-up' ? 'new-password' : 'current-password'}
+                        style={[
+                          styles.input,
+                          {
+                            flex: 1,
+                            color: colors.ink,
+                            backgroundColor: colors.surface,
+                            borderColor: colors.borderStrong,
+                            fontFamily: fonts.bodyMedium,
+                            paddingRight: 44,
+                          },
+                        ]}
+                      />
+                      <Pressable
+                        onPress={() => setShowPassword((v) => !v)}
+                        accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                        style={styles.eyeBtn}>
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color={colors.inkMuted}
+                        />
+                      </Pressable>
+                    </View>
+                  </>
+                )}
+
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={handleSubmitForm}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    { backgroundColor: colors.primary },
+                    pressed && !busy && styles.btnPressed,
+                    busy && styles.btnDisabled,
+                  ]}>
+                  {isEmailLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons
+                      name={tab === 'sign-in' && usePasswordSignIn ? 'lock-closed-outline' : 'mail-outline'}
+                      size={18}
+                      color="#FFFFFF"
+                    />
+                  )}
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                    {isEmailLoading
+                      ? 'Please wait...'
+                      : tab === 'sign-up'
+                        ? 'Create account & send code'
+                        : usePasswordSignIn
+                          ? 'Sign in'
+                          : 'Send sign-in code'}
+                  </Text>
+                </Pressable>
+
+                {tab === 'sign-in' && (
+                  <Pressable
+                    onPress={() => {
+                      setUsePasswordSignIn((v) => !v);
+                      setErrorMessage(null);
+                      setInfoMessage(null);
+                    }}
+                    style={styles.toggleLink}>
+                    <Text style={[styles.toggleText, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                      {usePasswordSignIn ? 'Sign in with 6-digit email code instead' : 'Use password instead'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : (
+              <View style={styles.formBlock}>
+                <OtpSixBoxes
+                  digits={otpDigits}
+                  onChange={setOtpDigits}
+                  disabled={busy}
+                  onComplete={(full) => void handleVerifyDigits(full)}
+                  colors={colors}
+                  fonts={fonts}
+                />
+
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy || otpDigits.join('').length < 6}
+                  onPress={() => void handleVerifyDigits(otpDigits.join(''))}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    { backgroundColor: colors.primary },
+                    pressed && !busy && styles.btnPressed,
+                    (busy || otpDigits.join('').length < 6) && styles.btnDisabled,
+                  ]}>
+                  {isEmailLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                  )}
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                    {isEmailLoading ? 'Verifying...' : 'Verify and continue'}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.codeActions}>
+                  <Pressable
+                    onPress={() => {
+                      setStep('form');
+                      setOtpDigits(['', '', '', '', '', '']);
+                      setErrorMessage(null);
+                      setInfoMessage(null);
+                    }}>
+                    <Text style={[styles.linkAction, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                      Change email
+                    </Text>
+                  </Pressable>
+                  <Pressable disabled={busy || resendIn > 0} onPress={handleResend}>
                     <Text
                       style={[
-                        styles.dividerText,
-                        { color: colors.inkMuted, fontFamily: fonts.bodyMedium },
+                        styles.linkAction,
+                        { color: colors.primary, fontFamily: fonts.bodySemiBold, opacity: resendIn > 0 ? 0.5 : 1 },
                       ]}>
-                      OR
-                    </Text>
-                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                  </View>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue with Google"
-                    disabled={isGoogleLoading || isEmailLoading}
-                    onPress={handleGoogleSignIn}
-                    style={({ pressed }) => [
-                      styles.googleBtn,
-                      {
-                        borderColor: colors.borderStrong,
-                        backgroundColor: colors.surface,
-                      },
-                      pressed && !isGoogleLoading && { backgroundColor: colors.surfaceLow },
-                      (isGoogleLoading || isEmailLoading) && styles.btnDisabled,
-                    ]}>
-                    {isGoogleLoading ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : (
-                      <GoogleMark />
-                    )}
-                    <Text
-                      style={[
-                        styles.googleBtnText,
-                        { color: colors.ink, fontFamily: fonts.bodySemiBold },
-                      ]}>
-                      {isGoogleLoading ? 'Opening Google...' : 'Continue with Google'}
+                      {resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}
                     </Text>
                   </Pressable>
+                </View>
+              </View>
+            )}
 
-                  <Text
-                    style={[
-                      styles.helperNote,
-                      { color: colors.inkMuted, fontFamily: fonts.body },
-                    ]}>
-                    On Expo Go, Email Code signs you in directly inside the app without needing a
-                    browser redirect.
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Browse public portfolio without signing in"
-                    onPress={() => router.replace('/(app)/(tabs)')}
-                    style={{ alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 }}>
-                    <Text
-                      style={{
-                        color: colors.primary,
-                        fontFamily: fonts.bodySemiBold,
-                        fontSize: 13.5,
-                      }}>
-                      Browse Public Portfolio →
-                    </Text>
-                  </Pressable>
-                </>
-              )}
+            <View nativeID="clerk-captcha" />
 
-              {/* Required mount point for Clerk bot protection on custom sign-up screens */}
-              <View nativeID="clerk-captcha" />
+            <View style={[styles.bottomLinks, { borderTopColor: colors.border }]}>
+              <Pressable onPress={() => router.replace('/(app)/(tabs)')}>
+                <Text style={[styles.browseLink, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
+                  Browse public portfolio
+                </Text>
+              </Pressable>
             </View>
 
             <View style={styles.footer}>
@@ -557,166 +822,67 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   outer: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-  },
-  container: {
-    flex: 1,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-  },
-  hero: {
-    width: '100%',
-    position: 'relative',
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  heroContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 22,
-    alignItems: 'flex-start',
-    gap: 10,
-  },
+  scrollContent: { flexGrow: 1, alignItems: 'center' },
+  container: { flex: 1, width: '100%', maxWidth: MaxContentWidth },
+  hero: { width: '100%', position: 'relative', overflow: 'hidden' },
+  body: { flex: 1, paddingHorizontal: 22, gap: 16, marginTop: -28 },
+  brandHeader: { alignItems: 'center', gap: 6, marginBottom: 4 },
   logoRing: {
-    padding: 2,
+    padding: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(248, 246, 241, 0.9)',
     borderWidth: 1,
-    borderColor: 'rgba(140, 88, 81, 0.25)',
+    marginBottom: 4,
   },
-  heroText: {
-    alignItems: 'flex-start',
-    gap: 3,
-  },
-  heroBrand: {
-    fontSize: 34,
-    letterSpacing: -0.7,
-    textAlign: 'left',
-  },
-  heroTagline: {
-    fontSize: 11,
-    letterSpacing: 1.6,
-  },
-  heroSubtitle: {
-    fontSize: 14,
-    textAlign: 'left',
-    marginTop: 1,
-  },
-  sheet: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    justifyContent: 'space-between',
-    minHeight: 380,
-  },
-  sheetTop: {
-    gap: 15,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 2,
-  },
-  copyBlock: {
-    gap: 6,
-  },
-  heading: {
-    fontSize: 26,
-    letterSpacing: -0.4,
-    lineHeight: 31,
-  },
-  subtext: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  infoBox: {
+  brandName: { fontSize: 18, letterSpacing: -0.3 },
+  heading: { fontSize: 28, letterSpacing: -0.5, textAlign: 'center', marginTop: 2 },
+  subtext: { fontSize: 13.5, lineHeight: 19, textAlign: 'center', maxWidth: 320 },
+  segment: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 12,
-    padding: 12,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  formBlock: {
-    gap: 10,
-  },
-  inputLabel: {
-    fontSize: 11,
-    letterSpacing: 1.3,
-  },
-  input: {
-    height: 50,
     borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    fontSize: 15,
+    padding: 4,
+    gap: 4,
   },
-  codeInput: {
+  segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  segmentText: { fontSize: 13 },
+  infoBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, padding: 11 },
+  infoText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
+  errorBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, padding: 11 },
+  errorText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
+  formBlock: { gap: 10 },
+  nameRow: { flexDirection: 'row', gap: 10 },
+  nameCol: { flex: 1, gap: 5 },
+  label: { fontSize: 12 },
+  input: { height: 46, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 14.5 },
+  passwordWrap: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
+  eyeBtn: { position: 'absolute', right: 12, padding: 4 },
+  otpRow: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', marginVertical: 4 },
+  otpBox: {
+    flex: 1,
     height: 54,
     borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    fontSize: 22,
-    letterSpacing: 10,
     textAlign: 'center',
+    fontSize: 20,
   },
   primaryBtn: {
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
-    marginTop: 2,
+    gap: 8,
+    marginTop: 6,
   },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    letterSpacing: 0.2,
-  },
-  codeActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  linkAction: {
-    fontSize: 13.5,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginVertical: 2,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  dividerText: {
-    fontSize: 11,
-    letterSpacing: 1.4,
-  },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 14.5 },
+  toggleLink: { alignSelf: 'center', paddingVertical: 6 },
+  toggleText: { fontSize: 12.5 },
+  codeActions: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 2 },
+  linkAction: { fontSize: 13 },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  dividerText: { fontSize: 11.5 },
   googleBtn: {
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
@@ -732,28 +898,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  googleG: {
-    color: '#1A1615',
-    fontWeight: '700',
-    fontSize: 13,
-    lineHeight: 15,
-  },
-  googleBtnText: {
-    fontSize: 14.5,
-  },
-  helperNote: {
-    fontSize: 11.5,
-    lineHeight: 17,
-    textAlign: 'center',
-  },
-  btnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
-  },
-  btnDisabled: {
-    opacity: 0.7,
-  },
-  footer: {
-    paddingTop: 20,
-  },
+  googleG: { color: '#1A1615', fontWeight: '700', fontSize: 13, lineHeight: 15 },
+  googleBtnText: { fontSize: 14 },
+  btnPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+  btnDisabled: { opacity: 0.6 },
+  bottomLinks: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, alignItems: 'center' },
+  browseLink: { fontSize: 13 },
+  footer: { paddingTop: 6 },
 });

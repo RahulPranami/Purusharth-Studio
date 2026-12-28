@@ -31,6 +31,8 @@ export default function EventsHomeScreen() {
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
+      if (!isSignedIn && !event.isPublic) return false;
+      if (!isSignedIn) return true;
       const matchesCategory = !selectedCategory || event.category === selectedCategory;
       const matchesQuery =
         !query.trim() ||
@@ -38,7 +40,7 @@ export default function EventsHomeScreen() {
         event.category.toLowerCase().includes(query.trim().toLowerCase());
       return matchesCategory && matchesQuery;
     });
-  }, [events, selectedCategory, query]);
+  }, [events, selectedCategory, query, isSignedIn]);
 
   const firstEventId = events[0]?.id ?? 'vidhi-raj';
 
@@ -58,40 +60,58 @@ export default function EventsHomeScreen() {
             </View>
 
             <View style={styles.headerActions}>
-              <Pressable
-                accessibilityLabel="Search events"
-                onPress={() => setShowSearch((prev) => !prev)}
-                style={[styles.iconButton, { backgroundColor: showSearch ? colors.surfaceLow : 'transparent' }]}>
-                <Ionicons name="search-outline" size={21} color={colors.inkSecondary} />
-              </Pressable>
+              {isSignedIn ? (
+                <>
+                  <Pressable
+                    accessibilityLabel="Search events"
+                    onPress={() => setShowSearch((prev) => !prev)}
+                    style={[styles.iconButton, { backgroundColor: showSearch ? colors.surfaceLow : 'transparent' }]}>
+                    <Ionicons name="search-outline" size={21} color={colors.inkSecondary} />
+                  </Pressable>
 
-              <Pressable
-                accessibilityLabel="Notifications"
-                onPress={() => router.push('/(app)/notifications')}
-                style={styles.iconButton}>
-                <Ionicons name="notifications-outline" size={21} color={colors.inkSecondary} />
-                {unreadCount > 0 && (
-                  <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                    <Text style={[styles.badgeText, { fontFamily: fonts.bodySemiBold }]}>{unreadCount}</Text>
-                  </View>
-                )}
-              </Pressable>
+                  <Pressable
+                    accessibilityLabel="Notifications"
+                    onPress={() => router.push('/(app)/notifications')}
+                    style={styles.iconButton}>
+                    <Ionicons name="notifications-outline" size={21} color={colors.inkSecondary} />
+                    {unreadCount > 0 && (
+                      <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                        <Text style={[styles.badgeText, { fontFamily: fonts.bodySemiBold }]}>{unreadCount}</Text>
+                      </View>
+                    )}
+                  </Pressable>
 
-              <Pressable
-                accessibilityLabel="Toggle grid or list view"
-                onPress={() => setIsGrid((prev) => !prev)}
-                style={styles.iconButton}>
-                <Ionicons
-                  name={isGrid ? 'list-outline' : 'grid-outline'}
-                  size={20}
-                  color={colors.inkSecondary}
-                />
-              </Pressable>
+                  <Pressable
+                    accessibilityLabel="Toggle grid or list view"
+                    onPress={() => setIsGrid((prev) => !prev)}
+                    style={styles.iconButton}>
+                    <Ionicons
+                      name={isGrid ? 'list-outline' : 'grid-outline'}
+                      size={20}
+                      color={colors.inkSecondary}
+                    />
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/(auth)/sign-in')}
+                  style={{
+                    backgroundColor: colors.primary,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                  }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontFamily: fonts.bodySemiBold }}>
+                    Sign In
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </View>
 
-          {/* Optional Search Bar */}
-          {showSearch && (
+          {/* Optional Search Bar (signed-in only) */}
+          {isSignedIn && showSearch && (
             <View
               style={[
                 styles.searchWrap,
@@ -114,10 +134,11 @@ export default function EventsHomeScreen() {
             </View>
           )}
 
-          {/* Quick Actions */}
+          {/* Quick Actions (signed-in only) */}
+          {isSignedIn && (
           <View style={styles.quickActions}>
             <Pressable
-              onPress={() => router.push(isSignedIn ? '/(app)/join-event' : '/(auth)/sign-in')}
+              onPress={() => router.push('/(app)/join-event')}
               style={({ pressed }) => [
                 styles.outlineAction,
                 { borderColor: colors.borderStrong, backgroundColor: 'transparent' },
@@ -128,11 +149,7 @@ export default function EventsHomeScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() =>
-                router.push(
-                  isSignedIn ? `/(app)/event/${firstEventId}/face-match` : '/(auth)/sign-in'
-                )
-              }
+              onPress={() => router.push(`/(app)/event/${firstEventId}/face-match`)}
               style={({ pressed }) => [
                 styles.primaryAction,
                 { backgroundColor: colors.primary },
@@ -142,8 +159,10 @@ export default function EventsHomeScreen() {
               <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium }]}>Find My Photos</Text>
             </Pressable>
           </View>
+          )}
 
-          {/* Category Highlights Strip */}
+          {/* Category Highlights Strip (signed-in only) */}
+          {isSignedIn && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -185,10 +204,13 @@ export default function EventsHomeScreen() {
               );
             })}
           </ScrollView>
+          )}
 
           {/* Your Galleries Section */}
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { fontFamily: fonts.display }, { color: colors.ink }]}>Your Galleries</Text>
+            <Text style={[styles.sectionTitle, { fontFamily: fonts.display }, { color: colors.ink }]}>
+              {isSignedIn ? 'Your Galleries' : 'Portfolio'}
+            </Text>
             <Text style={[styles.sectionMeta, { fontFamily: fonts.bodyMedium }, { color: colors.inkSecondary }]}>
               {filteredEvents.length} {filteredEvents.length === 1 ? 'EVENT' : 'EVENTS'}
             </Text>
@@ -241,33 +263,29 @@ export default function EventsHomeScreen() {
                       contentFit="cover"
                       transition={250}
                     />
+                    {isSignedIn && (
                     <Pressable
-                      accessibilityLabel={
-                        requiresLogin
-                          ? `Sign in to view ${event.title}`
-                          : `Show QR code for ${event.title}`
-                      }
+                      accessibilityLabel={`Show QR code for ${event.title}`}
                       onPress={(e) => {
                         e.stopPropagation();
-                        router.push(
-                          requiresLogin ? '/(auth)/sign-in' : `/(app)/event/${event.id}/invite`
-                        );
+                        router.push(`/(app)/event/${event.id}/invite`);
                       }}
                       style={({ pressed }) => [
                         styles.qrCardBtn,
                         pressed && { opacity: 0.78 },
                       ]}>
                       <Ionicons
-                        name={isPublic ? 'globe-outline' : requiresLogin ? 'lock-closed' : 'qr-code-outline'}
+                        name={isPublic ? 'globe-outline' : 'qr-code-outline'}
                         size={14}
                         color="#F8F6F1"
                       />
                       {!isGrid && (
                         <Text style={[styles.qrCardText, { fontFamily: fonts.bodySemiBold }]}>
-                          {isPublic ? 'Public Portfolio' : requiresLogin ? 'Private · Sign In' : 'QR Pass'}
+                          {isPublic ? 'Public' : 'QR Pass'}
                         </Text>
                       )}
                     </Pressable>
+                    )}
                     <View style={styles.photoCountBadge}>
                       <Text style={[styles.photoCountText, { fontFamily: fonts.bodyMedium }]}>{event.photoCount} Photos</Text>
                     </View>

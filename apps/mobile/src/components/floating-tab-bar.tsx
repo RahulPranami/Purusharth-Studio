@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -27,7 +28,12 @@ const TAB_CONFIG: Record<
 };
 
 export function FloatingTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
+
+  if (!isSignedIn) {
+    return null;
+  }
 
   return (
     <View

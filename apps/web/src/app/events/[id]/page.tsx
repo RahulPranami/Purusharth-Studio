@@ -1,25 +1,41 @@
 "use client";
 
 import { SignInButton, useAuth } from "@clerk/nextjs";
-import { ArrowLeft, ChevronLeft, ChevronRight, CloudUpload, Heart, Lock, QrCode, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, CloudUpload, Heart, Lock, QrCode, Settings, Sparkles, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { LuxuryQR } from "@/components/luxury-qr";
-import { useStudioStore } from "@/components/studio-store";
+import { EventAccessRole, useStudioStore } from "@/components/studio-store";
 
 const FILTERS = ["All Photos", "Highlights", "Wedding", "Engagement", "Photos of You"];
 
 function EventDetailContent() {
   const params = useParams<{ id: string }>();
   const { isLoaded, isSignedIn } = useAuth();
-  const { events, photos, favouriteIds, demoRole, toggleFavourite, submitUpload } = useStudioStore();
+  const {
+    events,
+    photos,
+    favouriteIds,
+    participants,
+    demoRole,
+    toggleFavourite,
+    submitUpload,
+    updateEvent,
+    addParticipant,
+    changeRole,
+  } = useStudioStore();
 
   const event = useMemo(() => events.find((e) => e.id === params.id) ?? events[0], [events, params.id]);
   const [filter, setFilter] = useState("All Photos");
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [participantsOpen, setParticipantsOpen] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestRole, setGuestRole] = useState<EventAccessRole>("Guest Access");
   const [caption, setCaption] = useState("");
   const [uploadToast, setUploadToast] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -114,40 +130,65 @@ function EventDetailContent() {
           <div>
             <h1 className="font-display text-3xl tracking-tight">{event.title}</h1>
             <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
-              {event.category} · {event.date} · Code <span className="font-mono font-semibold">{event.code}</span>
+              {event.category} · {event.date}
+              {isSignedIn && (
+                <>
+                  {" "}· Code <span className="font-mono font-semibold">{event.code}</span>
+                </>
+              )}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={triggerScan}
-            className="flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold"
-            style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
-          >
-            <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--ps-primary)" }} />
-            AI Face Match
-          </button>
-          <button
-            type="button"
-            onClick={() => setQrOpen(true)}
-            className="flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold"
-            style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-primary-soft)", color: "var(--ps-primary)" }}
-          >
-            <QrCode className="h-3.5 w-3.5" />
-            Invite QR
-          </button>
-          <button
-            type="button"
-            onClick={() => setUploadOpen(true)}
-            className="flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
-            style={{ backgroundColor: "var(--ps-primary)" }}
-          >
-            <CloudUpload className="h-3.5 w-3.5" />
-            Upload Photo
-          </button>
-        </div>
+        {isSignedIn && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={triggerScan}
+              className="flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold"
+              style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
+            >
+              <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--ps-primary)" }} />
+              AI Face Match
+            </button>
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold"
+              style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-primary-soft)", color: "var(--ps-primary)" }}
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              Invite QR
+            </button>
+            <button
+              type="button"
+              onClick={() => setParticipantsOpen(true)}
+              aria-label="Participants"
+              className="flex h-9 w-9 items-center justify-center rounded-full border"
+              style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
+            >
+              <Users className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Event Settings"
+              className="flex h-9 w-9 items-center justify-center rounded-full border"
+              style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
+              style={{ backgroundColor: "var(--ps-primary)" }}
+            >
+              <CloudUpload className="h-3.5 w-3.5" />
+              Upload Photo
+            </button>
+          </div>
+        )}
       </div>
 
       {uploadToast && (
@@ -286,6 +327,105 @@ function EventDetailContent() {
               code={event.code}
               accessLabel={event.accessLabel}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Participants & Role Management Modal (d5, d16, d19) */}
+      {participantsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" onClick={() => setParticipantsOpen(false)}>
+          <div
+            className="w-full max-w-lg space-y-5 rounded-3xl border p-6 shadow-xl"
+            style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-2xl">Participants</h2>
+              <button type="button" onClick={() => setParticipantsOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <div className="max-h-60 space-y-2.5 overflow-y-auto">
+              {participants.filter((p) => p.eventId === event.id || p.eventId === "vidhi-raj").map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border)" }}>
+                  <div>
+                    <p className="text-sm font-semibold">{p.name}</p>
+                    <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>{p.email}</p>
+                  </div>
+                  <select
+                    value={p.role}
+                    onChange={(e) => changeRole(p.id, e.target.value as EventAccessRole)}
+                    className="rounded-lg border px-2 py-1 text-xs font-semibold"
+                    style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border-strong)" }}
+                  >
+                    <option value="Guest Access">Guest Access</option>
+                    <option value="Full Access">Full Access</option>
+                    <option value="Event Admin">Event Admin</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!guestName.trim() || !guestEmail.trim()) return;
+                addParticipant(event.id, guestName, guestEmail, guestRole);
+                setGuestName("");
+                setGuestEmail("");
+              }}
+              className="space-y-3 border-t pt-4"
+              style={{ borderColor: "var(--ps-border)" }}
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--ps-ink-secondary)" }}>Add Guest</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input required value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Name" className="h-10 rounded-xl border px-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }} />
+                <input required type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="Email" className="h-10 rounded-xl border px-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }} />
+              </div>
+              <div className="flex items-center gap-2">
+                <select value={guestRole} onChange={(e) => setGuestRole(e.target.value as EventAccessRole)} className="h-10 flex-1 rounded-xl border px-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}>
+                  <option value="Guest Access">Guest Access</option>
+                  <option value="Full Access">Full Access</option>
+                  <option value="Event Admin">Event Admin</option>
+                </select>
+                <button type="submit" className="h-10 rounded-xl px-5 text-xs font-semibold text-white" style={{ backgroundColor: "var(--ps-primary)" }}>
+                  Invite
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Event Settings Modal (d3) */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div
+            className="w-full max-w-md space-y-4 rounded-3xl border p-6 shadow-xl"
+            style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-2xl">Event Settings</h2>
+              <button type="button" onClick={() => setSettingsOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ps-ink-secondary)" }}>
+              Event Title
+              <input value={event.title} onChange={(e) => updateEvent(event.id, { title: e.target.value })} className="h-11 w-full rounded-xl border px-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)", color: "var(--ps-ink)" }} />
+            </label>
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ps-ink-secondary)" }}>
+              Storage Destination
+              <select value={event.destination} onChange={(e) => updateEvent(event.id, { destination: e.target.value as typeof event.destination })} className="h-11 w-full rounded-xl border px-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)", color: "var(--ps-ink)" }}>
+                <option value="Cloud R2">Cloud R2</option>
+                <option value="Studio NAS Sync">Studio NAS Sync</option>
+                <option value="Both">Both</option>
+              </select>
+            </label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border p-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border)" }}>
+              Allow Guest Uploads
+              <input type="checkbox" checked={event.allowGuestUploads} onChange={(e) => updateEvent(event.id, { allowGuestUploads: e.target.checked })} className="h-4 w-4 accent-[#8C5851]" />
+            </label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border p-3 text-sm" style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border)" }}>
+              Show in Public Portfolio
+              <input type="checkbox" checked={Boolean(event.isPublic)} onChange={(e) => updateEvent(event.id, { isPublic: e.target.checked })} className="h-4 w-4 accent-[#8C5851]" />
+            </label>
           </div>
         </div>
       )}

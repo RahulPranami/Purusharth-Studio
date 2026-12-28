@@ -71,6 +71,22 @@ export type WebNotification = {
   unread: boolean;
 };
 
+export type WebFamilyFace = {
+  id: string;
+  name: string;
+  relation: "PRIMARY" | "PARENT" | "SPOUSE" | "FAMILY";
+  matchedPhotos: number;
+  avatarUrl: string;
+  autoMatch: boolean;
+};
+
+export type WebCloseFriend = {
+  id: string;
+  name: string;
+  sharedEvents: number;
+  avatarUrl: string;
+};
+
 const SEED_EVENTS: WebEvent[] = [
   {
     id: "vidhi-raj",
@@ -103,6 +119,34 @@ const SEED_EVENTS: WebEvent[] = [
     destination: "Cloud R2",
     isPublic: true,
   },
+  {
+    id: "udaipur-royal",
+    code: "UDPR25",
+    title: "Aanya & Dev",
+    date: "14 Oct 2025",
+    category: "Wedding",
+    photoCount: 162,
+    accessLabel: "Full Access",
+    coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg",
+    matchedCount: 0,
+    allowGuestUploads: false,
+    destination: "Cloud R2",
+    isPublic: true,
+  },
+  {
+    id: "oberoi-soiree",
+    code: "OBRI25",
+    title: "Meera & Rohan",
+    date: "29 Sep 2025",
+    category: "Reception",
+    photoCount: 118,
+    accessLabel: "Full Access",
+    coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg",
+    matchedCount: 0,
+    allowGuestUploads: false,
+    destination: "Cloud R2",
+    isPublic: true,
+  },
 ];
 
 const SEED_PHOTOS: WebPhoto[] = [
@@ -112,6 +156,11 @@ const SEED_PHOTOS: WebPhoto[] = [
   { id: "p4", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBy5iGGynIfTxIjeQZZWwy7cB7SExia5SadJrScwKQxWzjVatSIMvPnQDb1C3BX0ONQHUNxKpz7BV6ADYIpombJ1ZUIaqRcIee2V6FnOL3wjPnuUpmu3fKMbo0U_CSbAXRQq-MyAm3s1uZWkMPZL09_g90GoCRG9zZnABZp3lVlUxeyResaK3cpR7jYNNP8zdNe3fdcsKQgwENHHgmRsGwvCMco9ZhXK51dEVTACUxF_sRPwLgZCFK0tJnF7rTC6Q", caption: "Heirloom Mehendi", category: "Highlights", dateGroup: "10 December 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.2 },
   { id: "p5", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuAsTED8jENfWMI1SJYFuBkMK0JWIaktKfRULEgKrJcviXZgSVgI5tXyU0r-kagf3FYTbpJD2gWsnUfAz8PxCjaBMrKWS_OUn0cgvpl6W7PotdHDZJsOkosmFJQKFUbSj4mcp_S8spcqYRR4GczM_mwxVgY6ZKi6Inqc7fFtkcN3IFM-INUpPNmt2lBUpgeIRbUsUKIGVmDtbS_KhPFzE6T8FMbflsjB4P3cCkObliJp-h9HE7ywlfWo6a3-s8DYgA", caption: "Family Blessings", category: "Wedding", dateGroup: "10 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
   { id: "p6", eventId: "parth-prashansha", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuDM4dhx9uF5cruFb1FIzoaEKT-x-4LU8Ws6vYUcNDbehtSdE4GX8G4OBR_0NSimS3JGE9bO4eet4_W-2Fs8MyX8Mx-20wk1iuyYoJfDIDqTJsz8ZIv-gpK_gXkXWbwxQ0oPnClVKnwDS_YHWzqKkF8zLgQUyICkZTCRvnDAzUhMp9i3pnFp9heQBn0R_jz7uwAXTBYUhu9lyXFrQ67QnpTTpd0CLbIqhcH5SS1-QlV4D7joeQ_s4uT-N0k3KKDoZw", caption: "Candlelit Pavilion", category: "Engagement", dateGroup: "22 November 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.0 },
+  { id: "pub-u1", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-01.jpg", caption: "Courtyard Portrait", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
+  { id: "pub-u2", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg", caption: "Golden Hour Walk", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
+  { id: "pub-u3", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg", caption: "Twilight Celebration", category: "Highlights", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.7 },
+  { id: "pub-o1", eventId: "oberoi-soiree", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg", caption: "Evening Toast", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.6 },
+  { id: "pub-o2", eventId: "oberoi-soiree", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-02.jpg", caption: "First Dance", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
   { id: "pend-w1", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuC9zaZzImFvRcKy4vukHS2hmISC8dkJ5w8kC3DEXFyKAofG28TjBFEhmQmtXpApCDJEC3bLn8jlEVdwUFHdtLCUgY6maT_yy-iNnYcsbi0aV7tOLsdoOEU4Wm-uV_TsqocXkGdRYM_3R25oKtZYMznqy_luqv7JDfAZfGWmfJbKGp1wxU-VCdOnwl1M6lxneGHFGCE-PJmNsTSmgqSEL_jK7AgGVQot0u-Njqrx26HhY4g8_408SU_EcJYHTlOSOQ", caption: "Guest Candid · Baraat", category: "Wedding", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Jisha Shah (Guest)", countsTowardUserQuota: true, sizeMb: 6.4 },
   { id: "pend-w2", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBMFJD7-BmLazFNtZAM5Qlw6KmVdYejcRUJpcSuTZKCsTkSTsCa-SHSwAmdghjQuymZRJfkc5U2v2D3qtySFRPnLN1d5pZsIohxdkIhCkjSTzoEIU4hSramIWkN_NtvrQdgZe0tg62eKXmBmwlt6hQ9wEsHhcChqLImmuY1kmljM1up6eMUCzCsJz_dbmWqAf-PFPZkSuKZU63zxMd9RZqfW58gLZwWvHCw1-8_9fZerb4OGEDNUGzHseKIQ_hgBg", caption: "Phone Shot · Flower Shower", category: "Highlights", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Rohan Mehta (Full Access)", countsTowardUserQuota: true, sizeMb: 5.2 },
 ];
@@ -133,6 +182,40 @@ const SEED_LOGS: WebAuditLog[] = [
   { id: "l2", actor: "Dhaval Kakadiya", action: "ROLE_CHANGE", summary: "Upgraded Rohan Mehta to Full Access", createdAt: "Yesterday, 6:40 PM" },
 ];
 
+const SEED_FAMILY_FACES: WebFamilyFace[] = [
+  {
+    id: "ff-1",
+    name: "Aanya Shah",
+    relation: "PRIMARY",
+    matchedPhotos: 28,
+    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg",
+    autoMatch: true,
+  },
+  {
+    id: "ff-2",
+    name: "Kiran Pancholi",
+    relation: "PARENT",
+    matchedPhotos: 14,
+    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg",
+    autoMatch: true,
+  },
+];
+
+const SEED_CLOSE_FRIENDS: WebCloseFriend[] = [
+  {
+    id: "cf-1",
+    name: "Parth & Prashansha",
+    sharedEvents: 2,
+    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-02.jpg",
+  },
+  {
+    id: "cf-2",
+    name: "Rohan Mehta",
+    sharedEvents: 1,
+    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
+  },
+];
+
 type StoreValue = {
   events: WebEvent[];
   photos: WebPhoto[];
@@ -140,9 +223,12 @@ type StoreValue = {
   participants: WebParticipant[];
   notifications: WebNotification[];
   auditLogs: WebAuditLog[];
+  familyFaces: WebFamilyFace[];
+  closeFriends: WebCloseFriend[];
   fontTheme: FontThemeId;
   colorTheme: "light" | "dark";
   demoRole: DemoRole;
+  downloadOriginal: boolean;
   autoApproveStaff: boolean;
   enforceUploadLimits: boolean;
   pendingCount: number;
@@ -150,12 +236,20 @@ type StoreValue = {
   setFontTheme: (id: FontThemeId) => void;
   setColorTheme: (theme: "light" | "dark") => void;
   setDemoRole: (role: DemoRole) => void;
+  setDownloadOriginal: (v: boolean) => void;
   setAutoApproveStaff: (v: boolean) => void;
   setEnforceUploadLimits: (v: boolean) => void;
+  addFamilyFace: (name: string, relation: WebFamilyFace["relation"]) => void;
+  toggleFamilyAutoMatch: (id: string) => void;
+  removeFamilyFace: (id: string) => void;
   toggleFavourite: (id: string) => void;
   joinEventByCode: (code: string) => WebEvent | null;
+  createEvent: (input: { title: string; date: string; category: string; isPublic: boolean }) => WebEvent;
+  updateEvent: (id: string, patch: Partial<Pick<WebEvent, "title" | "date" | "allowGuestUploads" | "destination" | "isPublic">>) => void;
+  addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => void;
   markAllRead: () => void;
   submitUpload: (eventId: string, caption: string, category: string) => WebPhoto;
+  uploadRealPhoto: (eventId: string, file: File, caption: string, category: string) => Promise<WebPhoto>;
   approvePhoto: (id: string) => void;
   batchApprove: () => void;
   rejectPhoto: (id: string, reason: string) => void;
@@ -192,9 +286,12 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
   const [participants, setParticipants] = useState<WebParticipant[]>(SEED_PARTICIPANTS);
   const [notifications, setNotifications] = useState<WebNotification[]>(SEED_NOTIFS);
   const [auditLogs, setAuditLogs] = useState<WebAuditLog[]>(SEED_LOGS);
+  const [familyFaces, setFamilyFaces] = useState<WebFamilyFace[]>(SEED_FAMILY_FACES);
+  const [closeFriends] = useState<WebCloseFriend[]>(SEED_CLOSE_FRIENDS);
   const [fontTheme, setFontThemeState] = useState<FontThemeId>("bricolage");
   const [colorTheme, setColorThemeState] = useState<"light" | "dark">("light");
   const [demoRole, setDemoRoleState] = useState<DemoRole>("owner");
+  const [downloadOriginal, setDownloadOriginal] = useState(true);
   const [autoApproveStaff, setAutoApproveStaff] = useState(true);
   const [enforceUploadLimits, setEnforceUploadLimits] = useState(false);
 
@@ -222,43 +319,45 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       } | null;
       if (!alive || !remote) return;
       if (Array.isArray(remote.events) && remote.events.length > 0) {
-        setEvents(
-          remote.events.map((e) => ({
-            id: String(e.id),
-            code: String(e.code),
-            title: String(e.title),
-            date: String(e.date),
-            category: String(e.category),
-            photoCount: Number(e.photo_count ?? 0),
-            accessLabel: (e.access_label as EventAccessRole) ?? "Guest Access",
-            isPublic:
-              e.is_public !== undefined
-                ? Boolean(e.is_public)
-                : String(e.id) === "parth-prashansha",
-            newPhotosCount: Number(e.new_photos_count ?? 0) || undefined,
-            coverUrl: String(e.cover_url),
-            matchedCount: Number(e.matched_count ?? 0),
-            allowGuestUploads: Boolean(e.allow_guest_uploads),
-            destination: (e.destination as WebEvent["destination"]) ?? "Both",
-          }))
-        );
+        const mapped = remote.events.map((e) => ({
+          id: String(e.id),
+          code: String(e.code),
+          title: String(e.title),
+          date: String(e.date),
+          category: String(e.category),
+          photoCount: Number(e.photo_count ?? 0),
+          accessLabel: (e.access_label as EventAccessRole) ?? "Guest Access",
+          isPublic:
+            e.is_public !== undefined
+              ? Boolean(e.is_public)
+              : String(e.id) === "parth-prashansha",
+          newPhotosCount: Number(e.new_photos_count ?? 0) || undefined,
+          coverUrl: String(e.cover_url),
+          matchedCount: Number(e.matched_count ?? 0),
+          allowGuestUploads: Boolean(e.allow_guest_uploads),
+          destination: (e.destination as WebEvent["destination"]) ?? "Both",
+        }));
+        const remoteIds = new Set(mapped.map((m) => m.id));
+        const extraPublic = SEED_EVENTS.filter((s) => s.isPublic && !remoteIds.has(s.id));
+        setEvents([...mapped, ...extraPublic]);
       }
       if (Array.isArray(remote.photos) && remote.photos.length > 0) {
-        setPhotos(
-          remote.photos.map((p) => ({
-            id: String(p.id),
-            eventId: String(p.event_id),
-            url: String(p.url),
-            caption: String(p.caption),
-            category: String(p.category),
-            dateGroup: String(p.date_group),
-            matchedFace: Boolean(p.matched_face),
-            moderationStatus: (p.moderation_status as ModerationStatus) ?? "approved",
-            uploadedBy: String(p.uploaded_by ?? "Purusharth Studio"),
-            countsTowardUserQuota: Boolean(p.counts_toward_user_quota),
-            sizeMb: Number(p.size_mb ?? 0),
-          }))
-        );
+        const mappedPhotos = remote.photos.map((p) => ({
+          id: String(p.id),
+          eventId: String(p.event_id),
+          url: String(p.url),
+          caption: String(p.caption),
+          category: String(p.category),
+          dateGroup: String(p.date_group),
+          matchedFace: Boolean(p.matched_face),
+          moderationStatus: (p.moderation_status as ModerationStatus) ?? "approved",
+          uploadedBy: String(p.uploaded_by ?? "Purusharth Studio"),
+          countsTowardUserQuota: Boolean(p.counts_toward_user_quota),
+          sizeMb: Number(p.size_mb ?? 0),
+        }));
+        const photoIds = new Set(mappedPhotos.map((p) => p.id));
+        const extraPhotos = SEED_PHOTOS.filter((s) => s.id.startsWith("pub-") && !photoIds.has(s.id));
+        setPhotos([...mappedPhotos, ...extraPhotos]);
       }
       if (Array.isArray(remote.favouriteIds)) {
         setFavouriteIds(remote.favouriteIds);
@@ -299,9 +398,12 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       participants,
       notifications,
       auditLogs,
+      familyFaces,
+      closeFriends,
       fontTheme,
       colorTheme,
       demoRole,
+      downloadOriginal,
       autoApproveStaff,
       enforceUploadLimits,
       pendingCount: photos.filter((p) => p.moderationStatus === "pending").length,
@@ -309,8 +411,23 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       setFontTheme: setFontThemeState,
       setColorTheme: setColorThemeState,
       setDemoRole: setDemoRoleState,
+      setDownloadOriginal,
       setAutoApproveStaff,
       setEnforceUploadLimits,
+      addFamilyFace: (name, relation) => {
+        const next: WebFamilyFace = {
+          id: `ff-${Date.now()}`,
+          name,
+          relation,
+          matchedPhotos: 0,
+          avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
+          autoMatch: true,
+        };
+        setFamilyFaces((prev) => [...prev, next]);
+      },
+      toggleFamilyAutoMatch: (id) =>
+        setFamilyFaces((prev) => prev.map((f) => (f.id === id ? { ...f, autoMatch: !f.autoMatch } : f))),
+      removeFamilyFace: (id) => setFamilyFaces((prev) => prev.filter((f) => f.id !== id)),
       toggleFavourite: (id) => {
         void syncApi("/api/favourites/toggle", { method: "POST", body: JSON.stringify({ photoId: id }) });
         setFavouriteIds((prev) => {
@@ -341,6 +458,45 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         setEvents((prev) => [added, ...prev]);
         return added;
       },
+      createEvent: ({ title, date, category, isPublic }) => {
+        const code = `${title.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase() || "EVNT"}${Math.floor(10 + Math.random() * 89)}`;
+        const created: WebEvent = {
+          id: `ev-${Date.now()}`,
+          code,
+          title: title.trim(),
+          date: date.trim() || "Upcoming",
+          category: category.trim() || "Wedding",
+          photoCount: 0,
+          accessLabel: "Full Access",
+          coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-01.jpg",
+          matchedCount: 0,
+          allowGuestUploads: true,
+          destination: "Cloud R2",
+          isPublic,
+        };
+        setEvents((prev) => [created, ...prev]);
+        log("EVENT_CREATE", `Created ${isPublic ? "public" : "private"} event "${created.title}" (${created.code})`);
+        return created;
+      },
+      updateEvent: (id, patch) => {
+        void syncApi(`/api/events/${id}`, { method: "PATCH", body: JSON.stringify(patch) }, demoRole);
+        setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+        log("EVENT_UPDATE", `Updated event ${id}`);
+      },
+      addParticipant: (eventId, name, email, role) => {
+        void syncApi("/api/participants", { method: "POST", body: JSON.stringify({ eventId, name, email, role }) }, demoRole);
+        const created: WebParticipant = {
+          id: `u-${Date.now()}`,
+          eventId,
+          name: name.trim(),
+          email: email.trim(),
+          role,
+          usedMb: 0,
+          quotaMb: role === "Full Access" ? 5120 : 2048,
+        };
+        setParticipants((prev) => [created, ...prev]);
+        log("ROLE_CHANGE", `Invited ${created.name} as ${role}`);
+      },
       markAllRead: () => setNotifications((prev) => prev.map((n) => ({ ...n, unread: false }))),
       submitUpload: (eventId, caption, category) => {
         const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
@@ -361,6 +517,46 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("UPLOAD", auto ? `Published "${created.caption}"` : `Quarantined "${created.caption}" for approval`);
         return created;
       },
+      uploadRealPhoto: async (eventId, file, caption, category) => {
+        const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
+        const form = new FormData();
+        form.append("file", file);
+        form.append("eventId", eventId);
+        form.append("caption", caption.trim() || file.name);
+        form.append("category", category);
+
+        let url = URL.createObjectURL(file);
+        let id = `wup-${Date.now()}`;
+        try {
+          const res = await fetch(`${API_URL}/api/photos`, {
+            method: "POST",
+            headers: { "x-actor-role": demoRole },
+            body: form,
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { photo?: { id?: string; url?: string } };
+            if (data.photo?.id) id = data.photo.id;
+            if (data.photo?.url) url = data.photo.url;
+          }
+        } catch {
+          // keep local object URL fallback
+        }
+        const created: WebPhoto = {
+          id,
+          eventId,
+          url,
+          caption: caption.trim() || file.name,
+          category,
+          dateGroup: "Today",
+          moderationStatus: auto ? "approved" : "pending",
+          uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
+          countsTowardUserQuota: !auto,
+          sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)) || 1.2,
+        };
+        setPhotos((prev) => [created, ...prev]);
+        log("UPLOAD", auto ? `Uploaded "${created.caption}" to R2` : `Quarantined "${created.caption}" for approval`);
+        return created;
+      },
       approvePhoto: (id) => {
         void syncApi(`/api/photos/${id}/approve`, { method: "POST" }, demoRole);
         setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, moderationStatus: "approved" } : p)));
@@ -378,15 +574,17 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("REJECT", `Rejected upload ${id} (${reason})`);
       },
       changeRole: (participantId, role) => {
+        void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ role }) }, demoRole);
         setParticipants((prev) => prev.map((p) => (p.id === participantId ? { ...p, role } : p)));
         log("ROLE_CHANGE", `Updated participant ${participantId} to ${role}`);
       },
       changeQuota: (participantId, quotaMb) => {
+        void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ quota_mb: quotaMb }) }, demoRole);
         setParticipants((prev) => prev.map((p) => (p.id === participantId ? { ...p, quotaMb } : p)));
         log("QUOTA_CHANGE", `Set quota to ${quotaMb ? `${Math.round(quotaMb / 1024)} GB` : "Unlimited"}`);
       },
     };
-  }, [events, photos, favouriteIds, participants, notifications, auditLogs, fontTheme, colorTheme, demoRole, autoApproveStaff, enforceUploadLimits]);
+  }, [events, photos, favouriteIds, participants, notifications, auditLogs, familyFaces, closeFriends, fontTheme, colorTheme, demoRole, downloadOriginal, autoApproveStaff, enforceUploadLimits]);
 
   return <StudioStoreContext.Provider value={value}>{children}</StudioStoreContext.Provider>;
 }

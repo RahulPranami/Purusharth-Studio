@@ -162,29 +162,34 @@ export default function EventGalleryScreen() {
                 </Text>
               </View>
 
-              <Pressable
-                accessibilityLabel="Invite guests with QR code"
-                onPress={() => router.push(`/(app)/event/${event.id}/invite`)}
-                style={styles.headerIconBtn}>
-                <Ionicons name="qr-code-outline" size={20} color={colors.primary} />
-              </Pressable>
+              {isSignedIn && (
+                <>
+                  <Pressable
+                    accessibilityLabel="Invite guests with QR code"
+                    onPress={() => router.push(`/(app)/event/${event.id}/invite`)}
+                    style={styles.headerIconBtn}>
+                    <Ionicons name="qr-code-outline" size={20} color={colors.primary} />
+                  </Pressable>
 
-              <Pressable
-                accessibilityLabel="Participants"
-                onPress={() => router.push(`/(app)/event/${event.id}/participants`)}
-                style={styles.headerIconBtn}>
-                <Ionicons name="people-outline" size={20} color={colors.ink} />
-              </Pressable>
+                  <Pressable
+                    accessibilityLabel="Participants"
+                    onPress={() => router.push(`/(app)/event/${event.id}/participants`)}
+                    style={styles.headerIconBtn}>
+                    <Ionicons name="people-outline" size={20} color={colors.ink} />
+                  </Pressable>
 
-              <Pressable
-                accessibilityLabel="Event settings"
-                onPress={() => router.push(`/(app)/event/${event.id}/settings`)}
-                style={styles.headerIconBtn}>
-                <Ionicons name="settings-outline" size={19} color={colors.ink} />
-              </Pressable>
+                  <Pressable
+                    accessibilityLabel="Event settings"
+                    onPress={() => router.push(`/(app)/event/${event.id}/settings`)}
+                    style={styles.headerIconBtn}>
+                    <Ionicons name="settings-outline" size={19} color={colors.ink} />
+                  </Pressable>
+                </>
+              )}
             </View>
 
-            {/* Photos of You AI Card */}
+            {/* Photos of You AI Card (signed-in only) */}
+            {isSignedIn && (
             <Pressable
               onPress={() => router.push(`/(app)/event/${event.id}/face-match`)}
               style={({ pressed }) => [
@@ -220,6 +225,7 @@ export default function EventGalleryScreen() {
               </View>
               <Ionicons name="chevron-forward" size={19} color={colors.inkSecondary} />
             </Pressable>
+            )}
 
             {/* Filter Chips */}
             <ScrollView
@@ -260,15 +266,17 @@ export default function EventGalleryScreen() {
                 <Ionicons name="chevron-down" size={15} color={colors.inkSecondary} />
               </Pressable>
 
-              <Pressable
-                onPress={() => {
-                  setSelectMode((prev) => !prev);
-                  setSelectedIds([]);
-                }}>
-                <Text style={[styles.selectText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
-                  {selectMode ? `Done (${selectedIds.length})` : 'Select'}
-                </Text>
-              </Pressable>
+              {isSignedIn && (
+                <Pressable
+                  onPress={() => {
+                    setSelectMode((prev) => !prev);
+                    setSelectedIds([]);
+                  }}>
+                  <Text style={[styles.selectText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
+                    {selectMode ? `Done (${selectedIds.length})` : 'Select'}
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             {/* Grouped Photo Grids */}
@@ -312,7 +320,7 @@ export default function EventGalleryScreen() {
                             ]}>
                             {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
                           </View>
-                        ) : (
+                        ) : isSignedIn ? (
                           <Pressable
                             onPress={() => toggleFavourite(photo.id)}
                             style={[
@@ -325,7 +333,7 @@ export default function EventGalleryScreen() {
                               color="#FFFFFF"
                             />
                           </Pressable>
-                        )}
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -377,8 +385,8 @@ export default function EventGalleryScreen() {
           </View>
         )}
 
-        {/* Upload FAB */}
-        {!selectMode && (event.allowGuestUploads || demoRole !== 'client') && (
+        {/* Upload FAB (signed-in only) */}
+        {isSignedIn && !selectMode && (event.allowGuestUploads || demoRole !== 'client') && (
           <Pressable
             accessibilityLabel="Upload photos"
             onPress={() => setUploadOpen(true)}
