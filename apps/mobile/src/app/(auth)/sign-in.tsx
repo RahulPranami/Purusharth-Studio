@@ -84,7 +84,7 @@ export default function SignInScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  const heroHeight = Math.max(250, Math.min(340, Math.round(height * 0.36)));
+  const heroHeight = Math.max(300, Math.min(410, Math.round(height * 0.43)));
 
   useEffect(() => {
     if (Platform.OS === 'android') {
@@ -269,19 +269,24 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
-        <View style={[styles.container, { backgroundColor: colors.surface }]}>
+        <View style={[styles.container, { backgroundColor: colors.canvas }]}>
           {/* 1. Purusharth Studio Editorial Hero */}
-          <View style={[styles.hero, { height: heroHeight, backgroundColor: colors.ink }]}>
+          <View style={[styles.hero, { height: heroHeight, backgroundColor: colors.canvas }]}>
             <Image
               source={{ uri: ONBOARDING_HERO_IMAGE }}
-              style={StyleSheet.absoluteFill}
+              style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
               contentFit="cover"
               transition={300}
             />
             <LinearGradient
-              colors={['rgba(26,22,21,0.28)', 'rgba(26,22,21,0.45)', 'rgba(26,22,21,0.92)']}
-              locations={[0, 0.48, 1]}
-              style={StyleSheet.absoluteFill}
+              colors={[
+                'rgba(248,246,241,0)',
+                'rgba(248,246,241,0.12)',
+                'rgba(248,246,241,0.82)',
+                colors.canvas,
+              ]}
+              locations={[0, 0.36, 0.74, 1]}
+              style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
             />
 
             <View
@@ -290,43 +295,37 @@ export default function SignInScreen() {
                 { paddingTop: Math.max(insets.top + 14, 24) },
               ]}>
               <View style={styles.logoRing}>
-                <StudioLogo size={64} />
+                <StudioLogo size={54} />
               </View>
               <View style={styles.heroText}>
-                <Text style={[styles.heroBrand, { fontFamily: fonts.display }]}>
+                <Text style={[styles.heroBrand, { fontFamily: fonts.display, color: colors.ink }]}>
                   {brand.name}
                 </Text>
-                <Text style={[styles.heroTagline, { fontFamily: fonts.bodyMedium }]}>
-                  {brand.tagline.toUpperCase()}
-                </Text>
-                <Text style={[styles.heroSubtitle, { fontFamily: fonts.body }]}>
-                  Timeless wedding &amp; event photography archives
+                <Text style={[styles.heroSubtitle, { fontFamily: fonts.body, color: colors.inkSecondary }]}>
+                  Heirloom photography, kept private.
                 </Text>
               </View>
             </View>
           </View>
 
-          {/* 2. Elevated Sign-In Sheet */}
+          {/* 2. Seamless Atelier Auth Canvas */}
           <View
             style={[
               styles.sheet,
-              Shadows.card,
               {
-                backgroundColor: colors.surface,
-                paddingBottom: Math.max(insets.bottom + 18, 28),
+                backgroundColor: colors.canvas,
+                paddingBottom: Math.max(insets.bottom + 20, 28),
               },
             ]}>
             <View style={styles.sheetTop}>
-              <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-
               <View style={styles.copyBlock}>
                 <Text style={[styles.heading, { color: colors.ink, fontFamily: fonts.display }]}>
-                  {step === 'email' ? 'Welcome to your gallery' : 'Check your email'}
+                  {step === 'email' ? 'Open your gallery' : 'Verify your email'}
                 </Text>
                 <Text
                   style={[styles.subtext, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
                   {step === 'email'
-                    ? 'Sign in with a 6-digit email code or continue with Google.'
+                    ? 'Continue with Google or get a 6-digit code in your inbox.'
                     : `Enter the 6-digit verification code sent to ${email.trim().toLowerCase()}.`}
                 </Text>
               </View>
@@ -374,7 +373,7 @@ export default function SignInScreen() {
                       styles.input,
                       {
                         color: colors.ink,
-                        backgroundColor: colors.canvas,
+                        backgroundColor: colors.surface,
                         borderColor: colors.borderStrong,
                         fontFamily: fonts.bodyMedium,
                       },
@@ -424,7 +423,7 @@ export default function SignInScreen() {
                       styles.codeInput,
                       {
                         color: colors.ink,
-                        backgroundColor: colors.canvas,
+                        backgroundColor: colors.surface,
                         borderColor: colors.borderStrong,
                         fontFamily: fonts.bodyBold,
                       },
@@ -575,47 +574,41 @@ const styles = StyleSheet.create({
   },
   heroContent: {
     paddingHorizontal: 24,
-    paddingBottom: 42,
-    alignItems: 'center',
-    gap: 12,
+    paddingBottom: 22,
+    alignItems: 'flex-start',
+    gap: 10,
   },
   logoRing: {
-    padding: 3,
+    padding: 2,
     borderRadius: 999,
-    backgroundColor: 'rgba(248, 246, 241, 0.28)',
+    backgroundColor: 'rgba(248, 246, 241, 0.9)',
     borderWidth: 1,
-    borderColor: 'rgba(248, 246, 241, 0.5)',
+    borderColor: 'rgba(140, 88, 81, 0.25)',
   },
   heroText: {
-    alignItems: 'center',
-    gap: 4,
+    alignItems: 'flex-start',
+    gap: 3,
   },
   heroBrand: {
-    fontSize: 32,
-    color: '#FFFFFF',
-    letterSpacing: -0.6,
-    textAlign: 'center',
+    fontSize: 34,
+    letterSpacing: -0.7,
+    textAlign: 'left',
   },
   heroTagline: {
     fontSize: 11,
-    letterSpacing: 2,
-    color: 'rgba(248, 246, 241, 0.9)',
+    letterSpacing: 1.6,
   },
   heroSubtitle: {
-    fontSize: 13.5,
-    color: 'rgba(248, 246, 241, 0.82)',
-    textAlign: 'center',
-    marginTop: 2,
+    fontSize: 14,
+    textAlign: 'left',
+    marginTop: 1,
   },
   sheet: {
     flex: 1,
-    marginTop: -22,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
     paddingHorizontal: 24,
-    paddingTop: 14,
+    paddingTop: 16,
     justifyContent: 'space-between',
-    minHeight: 420,
+    minHeight: 380,
   },
   sheetTop: {
     gap: 15,

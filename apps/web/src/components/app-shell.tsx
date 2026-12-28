@@ -19,6 +19,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...(demoRole !== "client" ? [{ href: "/admin", label: "Studio Console", icon: ShieldCheck, badge: pendingCount }] : []),
   ];
 
+  const isAuthRoute =
+    pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/sign-up") ||
+    pathname.startsWith("/sso-callback");
+
+  if (isAuthRoute) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <header
@@ -31,9 +40,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <img src="/logo.jpg" alt="Purusharth Studio" className="h-9 w-9 rounded-full object-cover border" style={{ borderColor: "var(--ps-border)" }} />
             <div className="leading-tight">
               <span className="font-display block text-xl tracking-tight">Purusharth Studio</span>
-              <span className="block text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: "var(--ps-ink-secondary)" }}>
-                Rajkot
-              </span>
             </div>
           </Link>
 
@@ -41,7 +47,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {navItems.map((item) => {
               const active = item.href === "/" ? pathname === "/" || pathname.startsWith("/events") : pathname.startsWith(item.href);
               const Icon = item.icon;
-              return (
+              const isAuthRoute =
+    pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/sign-up") ||
+    pathname.startsWith("/sso-callback");
+
+  if (isAuthRoute) {
+    return <>{children}</>;
+  }
+
+  return (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -143,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</main>
 
       <footer className="border-t py-6 text-center text-[11px] font-medium uppercase tracking-[0.16em]" style={{ borderColor: "var(--ps-border)", color: "var(--ps-ink-muted)" }}>
-        Purusharth Studio · Rajkot
+        Purusharth Studio
       </footer>
     </div>
   );

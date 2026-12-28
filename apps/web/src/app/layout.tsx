@@ -25,8 +25,8 @@ const lato = Lato({ subsets: ["latin"], weight: ["400", "700"], variable: "--fon
 const gujarati = Noto_Sans_Gujarati({ subsets: ["gujarati"], weight: ["400", "500", "600", "700"], variable: "--font-gujarati" });
 
 export const metadata: Metadata = {
-  title: "Purusharth Studio · Rajkot",
-  description: "Private wedding & event photography archives delivered by Purusharth Studio · Rajkot.",
+  title: "Purusharth Studio",
+  description: "Private wedding and event photography archives delivered by Purusharth Studio.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

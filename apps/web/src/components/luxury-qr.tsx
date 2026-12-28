@@ -91,7 +91,7 @@ export function LuxuryQR({
         </p>
         <p className="mt-0.5 text-xl font-bold tracking-[0.28em]">{code}</p>
         <p className="mt-1 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
-          Scan with any phone camera · Purusharth Studio · Rajkot
+          Scan with any phone camera · Purusharth Studio
         </p>
       </div>
     </div>

@@ -54,9 +54,6 @@ export default function EventsHomeScreen() {
               <StudioLogo size={42} />
               <View>
                 <Text style={[styles.brandTitle, { fontFamily: fonts.display }, { color: colors.ink }]}>{brand.name}</Text>
-                <Text style={[styles.brandTagline, { fontFamily: fonts.bodyMedium }, { color: colors.inkSecondary }]}>
-                  {brand.tagline.toUpperCase()}
-                </Text>
               </View>
             </View>
 

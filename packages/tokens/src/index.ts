@@ -57,9 +57,9 @@ export const spacing = {
 export const brand = {
   name: "Purusharth Studio",
   monogram: "PS",
-  tagline: "Rajkot",
-  attribution: "Purusharth Studio · Rajkot",
-  deliveredBy: "Delivered by Purusharth Studio · Rajkot",
+  tagline: "",
+  attribution: "Purusharth Studio",
+  deliveredBy: "Delivered by Purusharth Studio",
 } as const;
 
 export const highlightCategories = [
