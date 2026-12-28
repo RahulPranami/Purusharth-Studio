@@ -1,5 +1,6 @@
 "use client";
 
+import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import { Bell, Heart, Images, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -66,6 +67,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="relative flex items-center gap-2">
+            <Show when="signed-out">
+              <SignInButton mode="redirect">
+                <button
+                  type="button"
+                  className="rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
+                  style={{ backgroundColor: "var(--ps-primary)" }}
+                >
+                  Sign In
+                </button>
+              </SignInButton>
+            </Show>
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
             <button
               type="button"
               onClick={() => setNotifOpen((o) => !o)}

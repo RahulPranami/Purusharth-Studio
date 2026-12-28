@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
@@ -43,11 +44,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-font="bricolage" data-theme="light" className={`${fontVars} h-full`}>
       <body className="min-h-full">
-        <StudioStoreProvider>
-          <Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: "var(--ps-canvas)" }} />}>
-            <AppShell>{children}</AppShell>
-          </Suspense>
-        </StudioStoreProvider>
+        <ClerkProvider
+          appearance={{
+            variables: {
+              colorPrimary: "#8C5851",
+              colorBackground: "#FFFFFF",
+              colorForeground: "#1A1615",
+              colorInput: "#F8F6F1",
+              colorBorder: "#E5DFD8",
+              borderRadius: "0.75rem",
+            },
+          }}
+        >
+          <StudioStoreProvider>
+            <Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: "var(--ps-canvas)" }} />}>
+              <AppShell>{children}</AppShell>
+            </Suspense>
+          </StudioStoreProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

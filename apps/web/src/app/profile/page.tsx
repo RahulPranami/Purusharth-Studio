@@ -1,7 +1,68 @@
 "use client";
 
+import { Show, SignInButton, SignOutButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { FontThemeId, useStudioStore, WEB_FONT_THEMES } from "@/components/studio-store";
+
+function AccountCard() {
+  const { user } = useUser();
+  return (
+    <section className="space-y-4 rounded-2xl border p-6 shadow-sm" style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}>
+      <h2 className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: "var(--ps-ink-secondary)" }}>
+        Account
+      </h2>
+
+      <Show when="signed-in">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={user?.imageUrl || "/logo.jpg"}
+              alt={user?.fullName || "Account"}
+              className="h-12 w-12 rounded-full border object-cover"
+              style={{ borderColor: "var(--ps-border)" }}
+            />
+            <div>
+              <p className="text-sm font-semibold">{user?.fullName || "Purusharth Member"}</p>
+              <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
+                {user?.primaryEmailAddress?.emailAddress || ""}
+              </p>
+            </div>
+          </div>
+          <SignOutButton>
+            <button
+              type="button"
+              className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-80"
+              style={{ borderColor: "var(--ps-border-strong)", color: "var(--ps-primary)" }}
+            >
+              Sign Out
+            </button>
+          </SignOutButton>
+        </div>
+      </Show>
+
+      <Show when="signed-out">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold">Sign in to sync your events</p>
+            <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
+              Use Google or Email OTP — same account as the mobile app.
+            </p>
+          </div>
+          <SignInButton mode="redirect">
+            <button
+              type="button"
+              className="rounded-xl px-5 py-2.5 text-xs font-semibold text-white transition hover:opacity-90"
+              style={{ backgroundColor: "var(--ps-primary)" }}
+            >
+              Sign In
+            </button>
+          </SignInButton>
+        </div>
+      </Show>
+    </section>
+  );
+}
 
 export default function ProfilePage() {
   const { fontTheme, colorTheme, demoRole, pendingCount, setFontTheme, setColorTheme, setDemoRole } = useStudioStore();
@@ -14,6 +75,8 @@ export default function ProfilePage() {
         </p>
         <h1 className="font-display text-4xl tracking-tight">Profile</h1>
       </div>
+
+      <AccountCard />
 
       {/* Appearance */}
       <section className="space-y-4 rounded-2xl border p-6 shadow-sm" style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}>
