@@ -27,6 +27,7 @@ export type WebEvent = {
   matchedCount: number;
   allowGuestUploads: boolean;
   destination: "Cloud R2" | "Studio NAS Sync" | "Both";
+  isPublic?: boolean;
 };
 
 export type WebPhoto = {
@@ -85,6 +86,7 @@ const SEED_EVENTS: WebEvent[] = [
     matchedCount: 12,
     allowGuestUploads: true,
     destination: "Both",
+    isPublic: false,
   },
   {
     id: "parth-prashansha",
@@ -99,6 +101,7 @@ const SEED_EVENTS: WebEvent[] = [
     matchedCount: 8,
     allowGuestUploads: true,
     destination: "Cloud R2",
+    isPublic: true,
   },
 ];
 
@@ -228,6 +231,10 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
             category: String(e.category),
             photoCount: Number(e.photo_count ?? 0),
             accessLabel: (e.access_label as EventAccessRole) ?? "Guest Access",
+            isPublic:
+              e.is_public !== undefined
+                ? Boolean(e.is_public)
+                : String(e.id) === "parth-prashansha",
             newPhotosCount: Number(e.new_photos_count ?? 0) || undefined,
             coverUrl: String(e.cover_url),
             matchedCount: Number(e.matched_count ?? 0),

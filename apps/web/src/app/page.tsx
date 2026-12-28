@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid2X2, List, QrCode, Search, Sparkles, X } from "lucide-react";
+import { Grid2X2, List, Lock, QrCode, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuxuryQR } from "@/components/luxury-qr";
@@ -170,10 +170,15 @@ export default function HomePage() {
                   </p>
                 </div>
                 <span
-                  className="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium"
-                  style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)", color: "var(--ps-ink-secondary)" }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  style={{
+                    backgroundColor: event.isPublic ? "var(--ps-primary-soft)" : "var(--ps-surface-low)",
+                    borderColor: "var(--ps-border)",
+                    color: event.isPublic ? "var(--ps-primary)" : "var(--ps-ink-secondary)",
+                  }}
                 >
-                  {event.accessLabel}
+                  {!event.isPublic && <Lock className="h-3 w-3" />}
+                  {event.isPublic ? "Public Portfolio" : "Private"}
                 </span>
               </div>
 

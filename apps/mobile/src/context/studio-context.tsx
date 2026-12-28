@@ -183,6 +183,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             allowGuestUploads: Boolean(e.allow_guest_uploads),
             destination: (e.destination as StudioEvent['destination']) ?? 'Both',
             nasStatus: (e.nas_status as StudioEvent['nasStatus']) ?? 'Online',
+            isPublic:
+              e.is_public !== undefined
+                ? Boolean(e.is_public)
+                : String(e.id) === 'parth-prashansha',
           }))
         );
       }

@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -19,6 +20,7 @@ import { CATEGORY_HIGHLIGHTS } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function EventsHomeScreen() {
+  const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
   const { events, unreadCount } = useStudio();
 
@@ -118,7 +120,7 @@ export default function EventsHomeScreen() {
           {/* Quick Actions */}
           <View style={styles.quickActions}>
             <Pressable
-              onPress={() => router.push('/(app)/join-event')}
+              onPress={() => router.push(isSignedIn ? '/(app)/join-event' : '/(auth)/sign-in')}
               style={({ pressed }) => [
                 styles.outlineAction,
                 { borderColor: colors.borderStrong, backgroundColor: 'transparent' },
@@ -129,7 +131,11 @@ export default function EventsHomeScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push(`/(app)/event/${firstEventId}/face-match`)}
+              onPress={() =>
+                router.push(
+                  isSignedIn ? `/(app)/event/${firstEventId}/face-match` : '/(auth)/sign-in'
+                )
+              }
               style={({ pressed }) => [
                 styles.primaryAction,
                 { backgroundColor: colors.primary },
@@ -212,10 +218,15 @@ export default function EventsHomeScreen() {
             </View>
           ) : (
             <View style={[styles.eventsWrap, isGrid && styles.eventsGrid]}>
-              {filteredEvents.map((event) => (
+              {filteredEvents.map((event) => {
+                const isPublic = Boolean(event.isPublic);
+                const requiresLogin = !isPublic && !isSignedIn;
+                return (
                 <Pressable
                   key={event.id}
-                  onPress={() => router.push(`/(app)/event/${event.id}`)}
+                  onPress={() =>
+                    router.push(requiresLogin ? '/(auth)/sign-in' : `/(app)/event/${event.id}`)
+                  }
                   style={({ pressed }) => [
                     styles.eventCard,
                     isGrid && styles.eventCardGrid,
@@ -234,19 +245,29 @@ export default function EventsHomeScreen() {
                       transition={250}
                     />
                     <Pressable
-                      accessibilityLabel={`Show QR code for ${event.title}`}
+                      accessibilityLabel={
+                        requiresLogin
+                          ? `Sign in to view ${event.title}`
+                          : `Show QR code for ${event.title}`
+                      }
                       onPress={(e) => {
                         e.stopPropagation();
-                        router.push(`/(app)/event/${event.id}/invite`);
+                        router.push(
+                          requiresLogin ? '/(auth)/sign-in' : `/(app)/event/${event.id}/invite`
+                        );
                       }}
                       style={({ pressed }) => [
                         styles.qrCardBtn,
                         pressed && { opacity: 0.78 },
                       ]}>
-                      <Ionicons name="qr-code-outline" size={14} color="#F8F6F1" />
+                      <Ionicons
+                        name={isPublic ? 'globe-outline' : requiresLogin ? 'lock-closed' : 'qr-code-outline'}
+                        size={14}
+                        color="#F8F6F1"
+                      />
                       {!isGrid && (
                         <Text style={[styles.qrCardText, { fontFamily: fonts.bodySemiBold }]}>
-                          QR Pass
+                          {isPublic ? 'Public Portfolio' : requiresLogin ? 'Private · Sign In' : 'QR Pass'}
                         </Text>
                       )}
                     </Pressable>
@@ -306,7 +327,8 @@ export default function EventsHomeScreen() {
                     ) : null}
                   </View>
                 </Pressable>
-              ))}
+                );
+              })}
             </View>
           )}
 

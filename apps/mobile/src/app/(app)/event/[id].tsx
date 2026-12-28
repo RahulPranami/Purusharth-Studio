@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,6 +24,7 @@ const FILTERS = ['All Photos', 'Highlights', 'Wedding', 'Engagement'];
 
 export default function EventGalleryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
   const {
     events,
@@ -91,6 +93,50 @@ export default function EventGalleryScreen() {
         : 'Your photo is now live in the event gallery.'
     );
   };
+
+  if (!event.isPublic && !isSignedIn) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 }}>
+          <View
+            style={{
+              width: 60,
+              height: 60,
+              borderRadius: 30,
+              backgroundColor: colors.primarySoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons name="lock-closed" size={26} color={colors.primary} />
+          </View>
+          <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.ink, textAlign: 'center' }}>
+            Private Gallery
+          </Text>
+          <Text style={{ fontFamily: fonts.body, fontSize: 14, color: colors.inkSecondary, textAlign: 'center', maxWidth: 300 }}>
+            Sign in with Google or email to view {event.title}.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/(auth)/sign-in')}
+            style={{
+              marginTop: 4,
+              backgroundColor: colors.primary,
+              paddingHorizontal: 28,
+              paddingVertical: 14,
+              borderRadius: 999,
+            }}>
+            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14.5, color: '#FFFFFF' }}>
+              Sign In to Unlock
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => router.replace('/(app)/(tabs)')} style={{ paddingVertical: 8 }}>
+            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.inkSecondary }}>
+              Back to Public Portfolios
+            </Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>

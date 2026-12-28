@@ -1,4 +1,4 @@
-import { useClerk, useUser } from '@clerk/expo';
+import { useAuth, useClerk, useUser } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -16,6 +16,7 @@ const FALLBACK_AVATAR =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuBDgvcS7ZeC7le1Kz-kgBeLW8BcRy3En5OkHv5LVzw8Qtc-E5xjc07mZL-1XqEw1h8AH5WDmXy7jUYlwjfdM7YvI_g-CFZ8Y58xDI3MZZ_6DtdTB1TNX__-IOfvx1anhSh34roizqcL6c42N6wB1Xvi_Fq4xEXSdUD9dcAV173_w8QaPPZUXFPHzLv05ScwIwfyKl27lMxLSxtv-12VuaKsqA_kQs9at95h-TwVt9yREQwBUdkzBHz5RfSmsXxASQ';
 
 export default function ProfileScreen() {
+  const { isSignedIn } = useAuth();
   const { user } = useUser();
   const { signOut } = useClerk();
   const { colors, fonts } = useTheme();
@@ -32,9 +33,13 @@ export default function ProfileScreen() {
     unreadCount,
   } = useStudio();
 
-  const fullName = user?.fullName || user?.firstName || 'Purusharth Guest';
-  const email = user?.primaryEmailAddress?.emailAddress || 'Signed in';
-  const avatarUrl = user?.imageUrl || FALLBACK_AVATAR;
+  const fullName = isSignedIn
+    ? user?.fullName || user?.firstName || 'Purusharth Guest'
+    : 'Guest Visitor';
+  const email = isSignedIn
+    ? user?.primaryEmailAddress?.emailAddress || 'Signed in'
+    : 'Browsing public portfolios';
+  const avatarUrl = (isSignedIn && user?.imageUrl) || FALLBACK_AVATAR;
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const activeFontTheme = getFontTheme(fontThemeId);
 
@@ -59,9 +64,15 @@ export default function ProfileScreen() {
             <Text style={[styles.title, { color: colors.ink, fontFamily: fonts.display }]}>
               Profile
             </Text>
-            <Pressable onPress={handleSignOut} style={styles.signOutBtn}>
-              <Text style={[styles.signOutText, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                Sign Out
+            <Pressable
+              onPress={isSignedIn ? handleSignOut : () => router.push('/(auth)/sign-in')}
+              style={styles.signOutBtn}>
+              <Text
+                style={[
+                  styles.signOutText,
+                  { color: isSignedIn ? colors.ink : colors.primary, fontFamily: fonts.bodyMedium },
+                ]}>
+                {isSignedIn ? 'Sign Out' : 'Sign In'}
               </Text>
             </Pressable>
           </View>

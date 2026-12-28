@@ -34,6 +34,7 @@ export type StudioEvent = {
   allowGuestUploads: boolean;
   destination: 'Cloud R2' | 'Studio NAS Sync' | 'Both';
   nasStatus: 'Online' | 'Syncing' | 'Idle';
+  isPublic?: boolean;
 };
 
 export type CategoryHighlight = {
@@ -153,6 +154,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     allowGuestUploads: true,
     destination: 'Both',
     nasStatus: 'Online',
+    isPublic: false,
   },
   {
     id: 'parth-prashansha',
@@ -171,6 +173,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     allowGuestUploads: true,
     destination: 'Cloud R2',
     nasStatus: 'Idle',
+    isPublic: true,
   },
 ];
 

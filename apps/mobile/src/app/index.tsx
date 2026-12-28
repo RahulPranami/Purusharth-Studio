@@ -15,7 +15,7 @@ export default function EntryRedirect() {
     );
   }
 
-  return <Redirect href={isSignedIn ? '/(app)/(tabs)' : '/(auth)/sign-in'} />;
+  return <Redirect href="/(app)/(tabs)" />;
 }
 
 const styles = StyleSheet.create({

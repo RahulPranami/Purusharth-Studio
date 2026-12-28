@@ -525,6 +525,20 @@ export default function SignInScreen() {
                     On Expo Go, Email Code signs you in directly inside the app without needing a
                     browser redirect.
                   </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse public portfolio without signing in"
+                    onPress={() => router.replace('/(app)/(tabs)')}
+                    style={{ alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 }}>
+                    <Text
+                      style={{
+                        color: colors.primary,
+                        fontFamily: fonts.bodySemiBold,
+                        fontSize: 13.5,
+                      }}>
+                      Browse Public Portfolio →
+                    </Text>
+                  </Pressable>
                 </>
               )}
 

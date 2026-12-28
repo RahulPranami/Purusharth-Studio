@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, CloudUpload, Heart, QrCode, Sparkles, X } from "lucide-react";
+import { SignInButton, useAuth } from "@clerk/nextjs";
+import { ArrowLeft, ChevronLeft, ChevronRight, CloudUpload, Heart, Lock, QrCode, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -11,6 +12,7 @@ const FILTERS = ["All Photos", "Highlights", "Wedding", "Engagement", "Photos of
 
 function EventDetailContent() {
   const params = useParams<{ id: string }>();
+  const { isLoaded, isSignedIn } = useAuth();
   const { events, photos, favouriteIds, demoRole, toggleFavourite, submitUpload } = useStudioStore();
 
   const event = useMemo(() => events.find((e) => e.id === params.id) ?? events[0], [events, params.id]);
@@ -63,6 +65,40 @@ function EventDetailContent() {
   };
 
   const activePhoto = lightboxIdx !== null ? visiblePhotos[lightboxIdx] : null;
+
+  if (!event.isPublic && !isLoaded) {
+    return (
+      <div className="mx-auto h-72 max-w-md animate-pulse rounded-3xl border" style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }} />
+    );
+  }
+
+  if (!event.isPublic && !isSignedIn) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-3xl border p-10 text-center" style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}>
+        <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ backgroundColor: "var(--ps-primary-soft)" }}>
+          <Lock className="h-6 w-6" style={{ color: "var(--ps-primary)" }} />
+        </div>
+        <h1 className="font-display text-3xl tracking-tight">Private Gallery</h1>
+        <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+          Sign in with Google or email to view <strong>{event.title}</strong>.
+        </p>
+        <div className="mt-2 flex flex-col gap-2 w-full">
+          <SignInButton mode="redirect">
+            <button
+              type="button"
+              className="w-full rounded-full py-3 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ backgroundColor: "var(--ps-primary)" }}
+            >
+              Sign In to Unlock
+            </button>
+          </SignInButton>
+          <Link href="/" className="py-2 text-xs font-medium" style={{ color: "var(--ps-ink-secondary)" }}>
+            Back to Public Portfolios
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
