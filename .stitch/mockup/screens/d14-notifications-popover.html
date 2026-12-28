@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Your Events — Purusharth Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#ffb4ab",
+            "on-primary-fixed-variant": "#683a34",
+            "on-secondary": "#ffffff",
+            "surface-dim": "#dbdad5",
+            "surface-container-highest": "#e4e2dd",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#765d55",
+            "error-container": "#ffdad6",
+            "surface-tint": "#84514a",
+            "surface-container-high": "#eae8e3",
+            "on-background": "#1b1c19",
+            "on-secondary-fixed-variant": "#58413a",
+            "background": "#fbf9f4",
+            "primary-container": "#8c5851",
+            "on-tertiary-fixed-variant": "#822620",
+            "secondary": "#725951",
+            "outline": "#847371",
+            "surface": "#fbf9f4",
+            "secondary-fixed": "#fddbd1",
+            "secondary-fixed-dim": "#e0bfb6",
+            "on-primary": "#ffffff",
+            "inverse-on-surface": "#f2f1ec",
+            "surface-bright": "#fbf9f4",
+            "surface-variant": "#e4e2dd",
+            "tertiary-fixed": "#ffdad5",
+            "surface-container-low": "#f5f3ee",
+            "on-secondary-fixed": "#291711",
+            "on-tertiary-fixed": "#410002",
+            "primary-fixed-dim": "#f8b6ad",
+            "primary-fixed": "#ffdad5",
+            "tertiary-container": "#ab443b",
+            "on-tertiary-container": "#ffdcd7",
+            "surface-container": "#f0eee9",
+            "on-primary-container": "#ffdcd7",
+            "inverse-surface": "#30312e",
+            "on-primary-fixed": "#34100c",
+            "primary": "#70413a",
+            "on-surface-variant": "#524342",
+            "inverse-primary": "#f8b6ad",
+            "on-surface": "#1b1c19",
+            "tertiary": "#8b2d26",
+            "secondary-container": "#fad8ce",
+            "on-error-container": "#93000a",
+            "outline-variant": "#d6c2bf",
+            "surface-container-lowest": "#ffffff",
+            "on-error": "#ffffff",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Top Navigation Bar -->
+<header class="bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline sticky top-0 z-30">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 lg:px-8 h-16">
+<!-- Left: Circular Monogram & Wordmark -->
+<a class="flex items-center gap-3 group" href="#">
+<div class="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-sm font-medium tracking-tight border border-primary/20 shadow-sm group-hover:bg-primary transition-colors duration-200">
+          PS
+        </div>
+<span class="font-headline text-xl font-medium tracking-tight text-on-surface dark:text-inverse-on-surface">
+          Purusharth Studio
+        </span>
+</a>
+<!-- Center: Minimal Navigation Links -->
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-sm text-primary dark:text-inverse-primary font-semibold border-b-2 border-primary dark:border-inverse-primary pb-1 transition-colors duration-200" href="#">
+          Events
+        </a>
+<a class="text-sm text-on-surface-variant dark:text-surface-variant pb-1 hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">
+          Favourites
+        </a>
+</nav>
+<!-- Right: Notification Bell & Profile Avatar Dropdown -->
+<div class="flex items-center gap-4">
+<div class="relative">
+<button aria-label="Notifications" class="relative p-2 rounded-full bg-surface-container-low text-on-surface transition-colors duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="notifications">notifications</span>
+<span class="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary-container text-on-primary text-[10px] font-semibold flex items-center justify-center leading-none">
+      4
+    </span>
+</button>
+<!-- Notifications Popover Panel -->
+<div aria-label="Notifications panel" class="absolute right-0 top-full mt-2 w-[380px] sm:w-[400px] bg-surface-container-lowest rounded-xl border border-outline-variant shadow-[0_12px_32px_rgba(26,22,21,0.12)] z-50 overflow-hidden" role="dialog">
+<!-- Popover Header -->
+<div class="flex items-center justify-between px-4 py-3.5 border-b border-outline-variant/60">
+<h3 class="font-headline text-lg font-medium text-on-surface">Notifications</h3>
+<button class="text-xs font-medium text-primary hover:underline" type="button">Mark all read</button>
+</div>
+<!-- Segmented Tabs -->
+<div class="px-4 py-2.5 border-b border-outline-variant/60 bg-surface-container-low/50">
+<div class="inline-flex items-center p-1 rounded-lg bg-surface-container border border-outline-variant/60" role="tablist">
+<button aria-selected="true" class="px-3 py-1 rounded-md bg-surface-container-lowest text-xs font-semibold text-on-surface shadow-sm" role="tab" type="button">All (4)</button>
+<button aria-selected="false" class="px-3 py-1 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" role="tab" type="button">By Event</button>
+</div>
+</div>
+<!-- Notification Rows -->
+<div class="divide-y divide-outline-variant/40 max-h-[380px] overflow-y-auto">
+<!-- Row 1: Unread with AI sparkle badge -->
+<a class="flex items-start gap-3 px-4 py-3.5 bg-primary-fixed/15 hover:bg-surface-container-low transition-colors" href="#">
+<div class="relative w-9 h-9 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">photo_library</span>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary-container text-on-primary flex items-center justify-center border border-surface-container-lowest">
+<span class="material-symbols-outlined text-[10px]">auto_awesome</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-semibold text-on-surface leading-snug">12 new photos of you found</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Vidhi &amp; Raj · 2h ago</p>
+</div>
+<span aria-label="Unread" class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5"></span>
+</a>
+<!-- Row 2: Unread -->
+<a class="flex items-start gap-3 px-4 py-3.5 bg-primary-fixed/15 hover:bg-surface-container-low transition-colors" href="#">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0 font-headline text-xs font-medium">
+          PS
+        </div>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-semibold text-on-surface leading-snug">74 wedding photos uploaded by Purusharth Studio</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Vidhi &amp; Raj · Yesterday</p>
+</div>
+<span aria-label="Unread" class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5"></span>
+</a>
+<!-- Row 3: Unread -->
+<a class="flex items-start gap-3 px-4 py-3.5 bg-primary-fixed/15 hover:bg-surface-container-low transition-colors" href="#">
+<div class="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-semibold text-on-surface leading-snug">You were granted Full Access</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Parth &amp; Prashansha · 3d ago</p>
+</div>
+<span aria-label="Unread" class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5"></span>
+</a>
+<!-- Row 4: Unread -->
+<a class="flex items-start gap-3 px-4 py-3.5 bg-primary-fixed/15 hover:bg-surface-container-low transition-colors" href="#">
+<div class="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">folder_special</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-semibold text-on-surface leading-snug">Highlights folder is ready to view</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Kanku Pagla — Patel Family · 5d ago</p>
+</div>
+<span aria-label="Unread" class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5"></span>
+</a>
+<!-- Row 5: Read -->
+<a class="flex items-start gap-3 px-4 py-3.5 hover:bg-surface-container-low transition-colors" href="#">
+<div class="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center shrink-0 text-xs font-medium">
+          DK
+        </div>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-medium text-on-surface-variant leading-snug">Dhaval Kakadiya updated the event cover</p>
+<p class="text-xs text-on-surface-variant/80 mt-0.5">Vidhi &amp; Raj · 1w ago</p>
+</div>
+</a>
+</div>
+<!-- Popover Footer -->
+<div class="px-4 py-3 border-t border-outline-variant/60 bg-surface-container-low/40 text-center">
+<a class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" href="#">
+<span>View All Notifications</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</a>
+</div>
+</div>
+</div>
+<div class="relative">
+<button class="flex items-center gap-2.5 p-1 pr-2 rounded-full hover:bg-surface-container-low transition-colors duration-200" id="profile-menu-btn" type="button">
+<img alt="Maitri Pancholi profile avatar" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="Editorial studio portrait of an Indian woman, Maitri Pancholi, wearing a soft ivory silk kurta with delicate gold earrings. Warm, diffused natural window lighting against a neutral archival cream backdrop, serene expression, refined luxury wedding client aesthetic, matching warm ivory and terracotta palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBPPqsAiAi40C5wfpSbBB8FuUQF0Rzw5zWAtVVu6Zrvw_13EnMkvEg77Vwq159LsCq7tG8yQxKjFR0sUtYy9ZCGT1xU1OioNg9ri2VLXIyGkWiEp4aGXiOqnKhesjhR3KXazJe2lq2vE3ZiiLY4JYCCQsJ_K8pJ3YrjYjVRaU3rs0-OyNUAHrkyDg_KQcRy0yd0MjmuQz2zQyMd6A8q2y8s3_khd1_mA4ZXwUZFLT47zxuKmsVKjAJApBmRMfku3g"/>
+<span class="hidden sm:inline text-sm font-medium text-on-surface">Maitri Pancholi</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-6 lg:px-8 py-10 lg:py-14">
+<!-- Section Header Toolbar -->
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+<div>
+<p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant mb-2">
+          Client Archive
+        </p>
+<h1 class="font-headline text-3xl sm:text-4xl font-normal tracking-tight text-on-surface">
+          Your Events
+        </h1>
+</div>
+<!-- Right Action Group -->
+<div class="flex flex-wrap items-center gap-3">
+<!-- Search Input -->
+<div class="relative flex-1 sm:flex-initial min-w-[210px]">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-11 pl-10 pr-4 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-colors" id="event-search" placeholder="Search events..." type="text"/>
+</div>
+<!-- Access Filter Pill -->
+<div class="relative">
+<select aria-label="Filter by access level" class="h-11 pl-4 pr-9 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm font-medium text-on-surface appearance-none cursor-pointer focus:outline-none focus:border-primary transition-colors" id="access-filter">
+<option value="all">All Access</option>
+<option value="Guest Access">Guest Access</option>
+<option value="Full Access">Full Access</option>
+<option value="Highlights Only">Highlights Only</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="expand_more">expand_more</span>
+</div>
+<!-- Grid / List View Toggle -->
+<div aria-label="View layout" class="inline-flex items-center p-1 rounded-xl bg-surface-container-low border border-outline-variant h-11" role="group">
+<button aria-label="Grid view" class="h-9 w-9 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm flex items-center justify-center transition-all" id="view-grid-btn" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="grid_view">grid_view</span>
+</button>
+<button aria-label="List view" class="h-9 w-9 rounded-lg text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-all" id="view-list-btn" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="view_list">view_list</span>
+</button>
+</div>
+<!-- Join with Code Outline Button -->
+<button class="h-11 px-4 rounded-xl border border-outline-variant bg-transparent text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-2" id="join-code-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="key">key</span>
+<span>Join with Code</span>
+</button>
+<!-- Create Event Primary Button -->
+<button class="h-11 px-5 rounded-xl bg-primary-container text-on-primary text-sm font-medium hover:bg-primary transition-colors shadow-sm inline-flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+<span>Create Event</span>
+</button>
+</div>
+</div>
+<!-- Event Gallery Card Grid (3-column spacious layout) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="events-grid">
+<!-- Card 1: Vidhi & Raj -->
+<article class="event-card group bg-surface-container-lowest rounded-xl border border-outline-variant shadow-[0_1px_3px_rgba(26,22,21,0.04)] hover:shadow-[0_8px_24px_rgba(26,22,21,0.07)] transition-all duration-300 overflow-hidden flex flex-col" data-access="Guest Access" data-title="Vidhi &amp; Raj">
+<div class="relative aspect-video overflow-hidden bg-surface-container">
+<img alt="Vidhi &amp; Raj wedding cover" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out" data-alt="Editorial Indian wedding couple portrait of Vidhi and Raj during golden hour in a heritage courtyard in Rajkot. The bride wears a deep crimson and antique gold lehenga, the groom in an ivory sherwani, candidly laughing together. Warm, romantic filmic lighting, soft archival tones, refined luxury wedding photography aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuClJbeEfzJtbj6N0XDMSGVPzFWMUpNKkKgaEI4MS7miEcBx2BKJD6pjQkS-KiYnwmhn_nzPmRaetZ5RkYdd7l-Afmyc2Lwg2tVWdoXNwRCwRhNwof3ZoaSqzVNBsWYazYQFG4DvQdcswwcMXY2C4DLK9KCQVw5WcfnMMohZ9WPXWCyv_lIdkWNFwud3OZ6mafyou44RRRDOo-CH8z2MX1PxcdxvrmDsQVGvDguNngXArzrRM1rTw7ZQq3yVBh_fmg"/>
+<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-on-surface/80 backdrop-blur-sm text-surface text-xs font-medium tracking-wide">
+            108 Photos
+          </span>
+</div>
+<div class="p-6 flex-1 flex flex-col justify-between gap-4">
+<div>
+<div class="flex items-start justify-between gap-3 mb-2">
+<h2 class="font-headline text-2xl font-normal tracking-tight text-on-surface group-hover:text-primary transition-colors">
+                Vidhi &amp; Raj
+              </h2>
+<span class="shrink-0 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-[11px] font-medium text-on-surface-variant">
+                Guest Access
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant">
+              10 Dec 2025
+            </p>
+</div>
+<div class="pt-4 border-t border-outline-variant/60 flex items-center justify-between text-xs text-on-surface-variant">
+<span>49 Participants · <strong class="font-semibold text-primary">74 new</strong></span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:translate-x-0.5 transition-transform" data-icon="arrow_forward">arrow_forward</span>
+</div>
+</div>
+</article>
+<!-- Card 2: Parth & Prashansha -->
+<article class="event-card group bg-surface-container-lowest rounded-xl border border-outline-variant shadow-[0_1px_3px_rgba(26,22,21,0.04)] hover:shadow-[0_8px_24px_rgba(26,22,21,0.07)] transition-all duration-300 overflow-hidden flex flex-col" data-access="Full Access" data-title="Parth &amp; Prashansha">
+<div class="relative aspect-video overflow-hidden bg-surface-container">
+<img alt="Parth &amp; Prashansha engagement cover" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out" data-alt="Editorial Indian engagement portrait of Parth and Prashansha seated on a vintage carved wooden bench in a sunlit garden pavilion. Dressed in coordinated dusty rose and warm ivory couture, exchanging an intimate glance. Soft diffused afternoon light, warm archival ivory and terracotta color harmony, timeless luxury photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFotXwjQMALFwep4liH_sy0TdwNMVhJ5xU_uaDYP7VgYieUQN_GwMWm5q26g6UaScQTfnBujSqek-zB8trimME2F-Fd-PQP0SBHQW3Fk7JrzWHgcIQOLv0k6NDrnYeR1HtY9y0ibPKRUDj4bFERl0J8jIniQCr4QeUgHGWryA6suJ3zICRYFyrGEEqdvcgiNsCQTNu7gSccneOCDd_RONRaaCo5H60f6Jr9eUOuk_07pQHpRBr7tY17batrB1_9w"/>
+<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-on-surface/80 backdrop-blur-sm text-surface text-xs font-medium tracking-wide">
+            240 Photos
+          </span>
+</div>
+<div class="p-6 flex-1 flex flex-col justify-between gap-4">
+<div>
+<div class="flex items-start justify-between gap-3 mb-2">
+<h2 class="font-headline text-2xl font-normal tracking-tight text-on-surface group-hover:text-primary transition-colors">
+                Parth &amp; Prashansha
+              </h2>
+<span class="shrink-0 px-2.5 py-1 rounded-full bg-secondary-container/70 text-[11px] font-medium text-on-secondary-container">
+                Full Access
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant">
+              02 Dec 2025
+            </p>
+</div>
+<div class="pt-4 border-t border-outline-variant/60 flex items-center justify-between text-xs text-on-surface-variant">
+<span>86 Participants</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:translate-x-0.5 transition-transform" data-icon="arrow_forward">arrow_forward</span>
+</div>
+</div>
+</article>
+<!-- Card 3: Kanku Pagla — Patel Family -->
+<article class="event-card group bg-surface-container-lowest rounded-xl border border-outline-variant shadow-[0_1px_3px_rgba(26,22,21,0.04)] hover:shadow-[0_8px_24px_rgba(26,22,21,0.07)] transition-all duration-300 overflow-hidden flex flex-col" data-access="Highlights Only" data-title="Kanku Pagla — Patel Family">
+<div class="relative aspect-video overflow-hidden bg-surface-container">
+<img alt="Kanku Pagla — Patel Family cover" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out" data-alt="Editorial Indian bridal portrait during a traditional Kanku Pagla ceremony in a warm, sunlit ancestral home. A graceful bride in a crimson bandhani saree with delicate gold jewelry stepping onto a white linen cloth with vermilion footprints. Soft natural window light, rich heritage terracotta and warm ivory aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFMAHV1nwPWbgvdvQ4lqbiiUPbnHDko9sLFALivy49jY5nH22M1-5qaEZwvmekkfbIEk6jB6zHgW3__brh632xr8nckDaetTs2Yjez7n8m0OVWifboPIsaWCtLW-9apUBHGhA_Q3VzNZFC76LGQZlUhqCvZnNNe0_pUMDTVqFA1f1YLvuoR3PcqRHLHCAGcckyvtEbhR3N5gBC7SjiiYLlb7PiSBCjIYVpRvinQGmbi605P0QaRsTWt9QMrioEcA"/>
+<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-on-surface/80 backdrop-blur-sm text-surface text-xs font-medium tracking-wide">
+            64 Photos
+          </span>
+</div>
+<div class="p-6 flex-1 flex flex-col justify-between gap-4">
+<div>
+<div class="flex items-start justify-between gap-3 mb-2">
+<h2 class="font-headline text-2xl font-normal tracking-tight text-on-surface group-hover:text-primary transition-colors">
+                Kanku Pagla — Patel Family
+              </h2>
+<span class="shrink-0 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-[11px] font-medium text-on-surface-variant">
+                Highlights Only
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant">
+              18 Nov 2025
+            </p>
+</div>
+<div class="pt-4 border-t border-outline-variant/60 flex items-center justify-between text-xs text-on-surface-variant">
+<span>32 Participants</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:translate-x-0.5 transition-transform" data-icon="arrow_forward">arrow_forward</span>
+</div>
+</div>
+</article>
+</div>
+</main>
+<!-- Minimal Footer -->
+<footer class="bg-surface dark:bg-inverse-surface border-t border-outline-variant dark:border-outline mt-auto">
+<div class="flex flex-col sm:flex-row justify-between items-center w-full max-w-7xl mx-auto px-6 lg:px-8 py-6 gap-4">
+<p class="text-xs text-on-surface-variant dark:text-surface-variant tracking-wide">
+        Purusharth Studio · Since 1995 · Rajkot
+      </p>
+<div class="flex items-center gap-6 text-xs text-on-surface-variant dark:text-surface-variant">
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Contact</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Privacy Policy</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Terms of Use</a>
+</div>
+</div>
+</footer>
+<!-- Subtle Join with Code Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-on-surface/40 backdrop-blur-xs p-4" id="join-modal">
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-xl max-w-md w-full p-6 sm:p-8">
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-headline text-2xl text-on-surface">Join with Event Code</h3>
+<button class="p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low" id="close-modal-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<p class="text-sm text-on-surface-variant mb-5">
+        Enter the private Event Code shared by Purusharth Studio or your host to access the gallery.
+      </p>
+<input class="w-full h-11 px-4 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary mb-5" placeholder="e.g. PS-VIDHI-2025" type="text"/>
+<div class="flex justify-end gap-3">
+<button class="h-11 px-4 rounded-xl border border-outline-variant text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors" id="cancel-modal-btn" type="button">
+          Cancel
+        </button>
+<button class="h-11 px-5 rounded-xl bg-primary-container text-on-primary text-sm font-medium hover:bg-primary transition-colors" id="submit-code-btn" type="button">
+          Open Gallery
+        </button>
+</div>
+</div>
+</div>
+<script>
+    const searchInput = document.getElementById('event-search');
+    const accessFilter = document.getElementById('access-filter');
+    const cards = document.querySelectorAll('.event-card');
+    const gridContainer = document.getElementById('events-grid');
+    const viewGridBtn = document.getElementById('view-grid-btn');
+    const viewListBtn = document.getElementById('view-list-btn');
+
+    function filterEvents() {
+      const query = searchInput.value.trim().toLowerCase();
+      const access = accessFilter.value;
+
+      cards.forEach(card => {
+        const title = card.dataset.title.toLowerCase();
+        const cardAccess = card.dataset.access;
+        const matchesQuery = title.includes(query);
+        const matchesAccess = access === 'all' || cardAccess === access;
+        card.style.display = (matchesQuery && matchesAccess) ? 'flex' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', filterEvents);
+    accessFilter.addEventListener('change', filterEvents);
+
+    viewGridBtn.addEventListener('click', () => {
+      gridContainer.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8';
+      viewGridBtn.className = 'h-9 w-9 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm flex items-center justify-center transition-all';
+      viewListBtn.className = 'h-9 w-9 rounded-lg text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-all';
+    });
+
+    viewListBtn.addEventListener('click', () => {
+      gridContainer.className = 'grid grid-cols-1 gap-6 max-w-3xl';
+      viewListBtn.className = 'h-9 w-9 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm flex items-center justify-center transition-all';
+      viewGridBtn.className = 'h-9 w-9 rounded-lg text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-all';
+    });
+
+    const joinModal = document.getElementById('join-modal');
+    const joinBtn = document.getElementById('join-code-btn');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const cancelModalBtn = document.getElementById('cancel-modal-btn');
+    const submitCodeBtn = document.getElementById('submit-code-btn');
+
+    function openModal() {
+      joinModal.classList.remove('hidden');
+      joinModal.classList.add('flex');
+    }
+
+    function closeModal() {
+      joinModal.classList.add('hidden');
+      joinModal.classList.remove('flex');
+    }
+
+    joinBtn.addEventListener('click', openModal);
+    closeModalBtn.addEventListener('click', closeModal);
+    cancelModalBtn.addEventListener('click', closeModal);
+    submitCodeBtn.addEventListener('click', closeModal);
+    joinModal.addEventListener('click', (e) => {
+      if (e.target === joinModal) closeModal();
+    });
+  </script>
+</body></html>

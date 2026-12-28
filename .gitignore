@@ -1,4 +1,24 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
 # dependencies
 node_modules/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# build outputs & native artifacts
+.next/
+out/
+dist/
+.expo/
+.cloudflare/
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab
+*.ipa
+*.tsbuildinfo
+
+# OS & logs
+.DS_Store
+*.log

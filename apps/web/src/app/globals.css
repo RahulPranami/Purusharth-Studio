@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ps-canvas: #F8F6F1;
+  --ps-surface: #FFFFFF;
+  --ps-surface-low: #F2EEE8;
+  --ps-ink: #1A1615;
+  --ps-ink-secondary: #6E6561;
+  --ps-ink-muted: #9A908B;
+  --ps-border: #E5DFD8;
+  --ps-border-strong: #D6C2BF;
+  --ps-primary: #8C5851;
+  --ps-primary-hover: #73453E;
+  --ps-primary-soft: #FAF0ED;
+  --ps-success: #2E5240;
+  --ps-success-bg: #EDF3F0;
+  --ps-warning: #8C621C;
+  --ps-warning-bg: #FAF3E6;
+  --ps-danger: #7A1F28;
+  --ps-danger-bg: #FBECEE;
+  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
+  --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+[data-theme="dark"] {
+  --ps-canvas: #1A1615;
+  --ps-surface: #241F1E;
+  --ps-surface-low: #2E2826;
+  --ps-ink: #F8F6F1;
+  --ps-ink-secondary: #C8BFB9;
+  --ps-ink-muted: #998E88;
+  --ps-border: #3D3532;
+  --ps-border-strong: #524642;
+  --ps-primary: #B87C73;
+  --ps-primary-hover: #C98E85;
+  --ps-primary-soft: #352623;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+[data-font="bricolage"] {
+  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
+  --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
 }
 
+[data-font="instrument"] {
+  --ps-display: var(--font-instrument), var(--font-gujarati), serif;
+  --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
+}
+
+[data-font="fraunces"] {
+  --ps-display: var(--font-fraunces), var(--font-gujarati), serif;
+  --ps-body: var(--font-manrope), var(--font-gujarati), sans-serif;
+}
+
+[data-font="playfair"] {
+  --ps-display: var(--font-playfair), var(--font-gujarati), serif;
+  --ps-body: var(--font-lato), var(--font-gujarati), sans-serif;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--ps-canvas);
+  color: var(--ps-ink);
+  font-family: var(--ps-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--ps-display);
+}
+
+.font-body {
+  font-family: var(--ps-body);
+}
+
+@keyframes ps-shimmer {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+.ps-shimmer {
+  animation: ps-shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-shimmer { animation: none; }
 }

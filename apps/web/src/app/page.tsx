@@ -1,69 +1,263 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { Grid2X2, List, QrCode, Search, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { LuxuryQR } from "@/components/luxury-qr";
+import { useStudioStore, WebEvent } from "@/components/studio-store";
+
+const CATEGORIES = ["All", "Wedding", "Engagement", "Kanku Pagla"];
+
+export default function HomePage() {
+  const { events, joinEventByCode } = useStudioStore();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [codeInput, setCodeInput] = useState("KANKU9");
+  const [joinError, setJoinError] = useState("");
+  const [qrEvent, setQrEvent] = useState<WebEvent | null>(null);
+
+  const filtered = useMemo(() => {
+    return events.filter((e) => {
+      const okCat = category === "All" || e.category === category;
+      const okQ =
+        !query.trim() ||
+        e.title.toLowerCase().includes(query.trim().toLowerCase()) ||
+        e.code.toLowerCase().includes(query.trim().toLowerCase());
+      return okCat && okQ;
+    });
+  }, [events, category, query]);
+
+  const handleJoin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const joined = joinEventByCode(codeInput);
+    if (!joined) {
+      setJoinError("Enter a valid 4–8 character Event Code (e.g. KANKU9).");
+      return;
+    }
+    setJoinError("");
+    setJoinOpen(false);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="space-y-8">
+      {/* Hero Header */}
+      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: "var(--ps-primary)" }}>
+            Private Event Archives
           </p>
+          <h1 className="font-display mt-1 text-4xl tracking-tight md:text-5xl">Your Galleries</h1>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setJoinOpen(true)}
+            className="flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
+            style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-surface)" }}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <QrCode className="h-4 w-4" style={{ color: "var(--ps-primary)" }} />
+            Join with Code
+          </button>
+          <Link
+            href="/events/vidhi-raj?tab=matches"
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+            style={{ backgroundColor: "var(--ps-primary)" }}
+          >
+            <Sparkles className="h-4 w-4" />
+            Find My Photos
+          </Link>
+        </div>
+      </div>
+
+      {/* Filters Toolbar */}
+      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+        <div className="flex flex-wrap items-center gap-2">
+          {CATEGORIES.map((c) => {
+            const active = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className="rounded-full border px-4 py-2 text-xs font-semibold transition"
+                style={{
+                  backgroundColor: active ? "var(--ps-ink)" : "var(--ps-surface)",
+                  borderColor: active ? "var(--ps-ink)" : "var(--ps-border)",
+                  color: active ? "var(--ps-canvas)" : "var(--ps-ink-secondary)",
+                }}
+              >
+                {c}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-2 rounded-xl border px-3 py-2"
+            style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+          >
+            <Search className="h-4 w-4" style={{ color: "var(--ps-ink-muted)" }} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search gallery or code..."
+              className="w-44 bg-transparent text-sm outline-none"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+          <div
+            className="flex rounded-xl border p-1"
+            style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }}
           >
-            Documentation
-          </a>
+            <button
+              type="button"
+              onClick={() => setView("grid")}
+              aria-label="Grid view"
+              className="rounded-lg p-1.5"
+              style={{ backgroundColor: view === "grid" ? "var(--ps-surface)" : "transparent" }}
+            >
+              <Grid2X2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              aria-label="List view"
+              className="rounded-lg p-1.5"
+              style={{ backgroundColor: view === "list" ? "var(--ps-surface)" : "transparent" }}
+            >
+              <List className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      </main>
+      </div>
+
+      {/* Events Grid/List */}
+      <div className={view === "grid" ? "grid gap-6 md:grid-cols-2" : "space-y-4"}>
+        {filtered.map((event) => (
+          <article
+            key={event.id}
+            className={`group overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${view === "list" ? "flex flex-col sm:flex-row" : ""}`}
+            style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+          >
+            <Link
+              href={`/events/${event.id}`}
+              className={`relative block overflow-hidden ${view === "list" ? "sm:w-64 sm:shrink-0 aspect-video sm:aspect-auto" : "aspect-[16/10]"}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={event.coverUrl}
+                alt={event.title}
+                className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+              />
+              <span
+                className="absolute right-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium text-[#F8F6F1]"
+                style={{ backgroundColor: "rgba(26,22,21,0.74)" }}
+              >
+                {event.photoCount} Photos
+              </span>
+            </Link>
+
+            <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Link href={`/events/${event.id}`} className="font-display text-2xl tracking-tight hover:underline">
+                    {event.title}
+                  </Link>
+                  <p className="mt-0.5 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
+                    {event.category} · {event.date} · Code <span className="font-mono font-semibold">{event.code}</span>
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)", color: "var(--ps-ink-secondary)" }}
+                >
+                  {event.accessLabel}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-3" style={{ borderColor: "var(--ps-border)" }}>
+                <button
+                  type="button"
+                  onClick={() => setQrEvent(event)}
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                  style={{ backgroundColor: "var(--ps-primary-soft)", color: "var(--ps-primary)" }}
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  QR Pass
+                </button>
+                <Link
+                  href={`/events/${event.id}`}
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--ps-ink)" }}
+                >
+                  Open Gallery →
+                </Link>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {/* Join Modal */}
+      {joinOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleJoin}
+            className="w-full max-w-md space-y-4 rounded-3xl border p-6 shadow-xl"
+            style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-2xl">Join an Event</h2>
+              <button type="button" onClick={() => setJoinOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+              Enter the 6-character Event Code shared by the couple or Purusharth Studio.
+            </p>
+            <input
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+              placeholder="OXSUB0"
+              className="w-full rounded-xl border px-4 py-3 font-mono text-lg font-bold tracking-[0.26em] outline-none"
+              style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
+            />
+            {joinError && <p className="text-xs font-medium" style={{ color: "var(--ps-danger)" }}>{joinError}</p>}
+            <button
+              type="submit"
+              className="w-full rounded-xl py-3 text-sm font-semibold text-white"
+              style={{ backgroundColor: "var(--ps-primary)" }}
+            >
+              Join Event
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Luxury QR Modal */}
+      {qrEvent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1615]/70 p-4 backdrop-blur-sm"
+          onClick={() => setQrEvent(null)}
+        >
+          <div className="relative w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setQrEvent(null)}
+              className="absolute right-4 top-4 z-10 rounded-full p-1.5"
+              style={{ backgroundColor: "var(--ps-surface-low)" }}
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <LuxuryQR
+              value={`https://purusharth.studio/e/${qrEvent.id}?code=${qrEvent.code}`}
+              title={qrEvent.title}
+              code={qrEvent.code}
+              accessLabel={qrEvent.accessLabel}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

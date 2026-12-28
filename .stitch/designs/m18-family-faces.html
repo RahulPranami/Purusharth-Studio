@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Family Faces Â· Purusharth Studio</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed-variant": "#58413a",
+            "secondary-fixed-dim": "#e0bfb6",
+            "secondary": "#725951",
+            "on-secondary-container": "#765d55",
+            "on-error": "#ffffff",
+            "surface-dim": "#dbdad5",
+            "on-primary-fixed": "#34100c",
+            "background": "#fbf9f4",
+            "surface-container-high": "#eae8e3",
+            "outline": "#847371",
+            "surface-bright": "#fbf9f4",
+            "on-primary-fixed-variant": "#683a34",
+            "tertiary-fixed-dim": "#ffb4ab",
+            "on-tertiary-fixed": "#410002",
+            "tertiary": "#8b2d26",
+            "outline-variant": "#d6c2bf",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#fad8ce",
+            "secondary-fixed": "#fddbd1",
+            "on-primary-container": "#ffdcd7",
+            "error": "#ba1a1a",
+            "on-surface": "#1b1c19",
+            "primary-fixed": "#ffdad5",
+            "tertiary-fixed": "#ffdad5",
+            "primary-container": "#8c5851",
+            "primary": "#70413a",
+            "inverse-on-surface": "#f2f1ec",
+            "inverse-primary": "#f8b6ad",
+            "surface-container-low": "#f5f3ee",
+            "on-surface-variant": "#524342",
+            "surface-container": "#f0eee9",
+            "tertiary-container": "#ab443b",
+            "surface": "#fbf9f4",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#f8b6ad",
+            "inverse-surface": "#30312e",
+            "on-background": "#1b1c19",
+            "on-tertiary-fixed-variant": "#822620",
+            "on-primary": "#ffffff",
+            "on-tertiary-container": "#ffdcd7",
+            "surface-container-highest": "#e4e2dd",
+            "on-secondary-fixed": "#291711",
+            "surface-tint": "#84514a",
+            "surface-variant": "#e4e2dd"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col">
+<!-- Mobile App Container -->
+<div class="w-full max-w-md mx-auto min-h-screen flex flex-col bg-surface">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm flex justify-between items-center w-full px-4 py-3">
+<div class="flex items-center gap-3">
+<button aria-label="Go back" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200" data-icon="arrow_back" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-headline text-xl font-medium tracking-tight text-on-surface">Family Faces</h1>
+</div>
+<button class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary-container text-on-primary text-xs font-semibold tracking-wide hover:bg-primary active:scale-95 transition-all duration-200" onclick="openAddToast()" type="button">
+<span>+ Add</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 pt-2 pb-8 flex flex-col gap-4">
+<!-- Subtle Helper Banner -->
+<section class="bg-surface-container-low rounded-xl p-4 flex items-start gap-3">
+<div class="w-8 h-8 rounded-full bg-secondary-container/70 flex items-center justify-center shrink-0 mt-0.5 text-primary" data-icon="auto_awesome">
+<span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+</div>
+<p class="text-xs leading-relaxed text-on-surface-variant">
+          AI automatically groups photos of your loved ones across all your event galleries.
+        </p>
+</section>
+<!-- Saved Faces List -->
+<section aria-label="Saved Family Faces" class="flex flex-col gap-3.5">
+<!-- Card 1: Maitri Pancholi -->
+<article class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 shadow-[0_1px_3px_rgba(26,22,21,0.04)] flex items-center gap-3.5">
+<div class="relative shrink-0">
+<img class="w-14 h-14 rounded-full object-cover border border-outline-variant/70" data-alt="A warm, editorial portrait of a young Indian woman named Maitri Pancholi smiling gently in soft natural daylight. She wears an understated ivory silk kurta with delicate gold earrings, set against a softly blurred warm cream archival backdrop. The lighting is flattering and serene, matching Purusharth Studio's warm ivory and rosewood terracotta luxury wedding aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAME2J-Heqpnbd3nb8Vu4Dsl_Ifq0Waz_TS1fBCZardjwtqVCstrN9P3q57Qb8LsoNrxM22T0jVfHRoUvxP9YAaUvDUjT36J6iJnobGtwa2vn4C-zo_66wvBBGNKLytARxchVLTOKtF4-uSjH5bjZgzaOXTeLtlfm2RKFJFkNPy0R8YfrQ5-nYn1fiWYQOVa_Zks0wC0cRkPgsgNI0tZ97cXC6i-2pf8FgnuP1zmaQ"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline text-lg font-medium tracking-tight text-on-surface truncate">Maitri Pancholi</h2>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-[0.12em] uppercase bg-primary-container text-on-primary">
+                Primary
+              </span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">24 matched photos across 2 events</p>
+</div>
+</article>
+<!-- Card 2: Kiran Pancholi -->
+<article class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 shadow-[0_1px_3px_rgba(26,22,21,0.04)] flex flex-col gap-3.5 relative">
+<div class="flex items-start gap-3.5">
+<div class="relative shrink-0">
+<img class="w-14 h-14 rounded-full object-cover border border-outline-variant/70" data-alt="An editorial close-up portrait of a graceful Indian mother named Kiran Pancholi in her fifties, wearing a classic dusty clay and muted rosewood silk saree. Soft, warm window light illuminates her kind expression against a warm ivory archival background, evoking timeless heritage and luxury Indian wedding photography by Purusharth Studio." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCF8ve7EMU2so_VJQmt-fMqqBfcuO4oqjNuvvuGmWUnK37AI-lWJeUbh18PnMqpcgiwDI-YwQvVtfNRMhG_QfOe126DRZpszOz34ny-R8v4c3TZXXkap1DpMpWpceujM8-wq71TOoPuMzc_ZaDrcpniXTzO_zBcOHRg9o3p1Fwo8yAasMkWKvvspq0VlqaDi9QCNxdpMCuBny33U7wv9_WuSV9wq3oOrJWMYs1m4Js"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline text-lg font-medium tracking-tight text-on-surface truncate">Kiran Pancholi</h2>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-[0.12em] uppercase bg-secondary-container text-on-secondary-fixed-variant">
+                  Parent
+                </span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">18 matched photos Â· Last scanned today</p>
+</div>
+<!-- Three-dot Menu Trigger -->
+<div class="relative">
+<button aria-expanded="false" aria-label="More options for Kiran Pancholi" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-200" data-icon="more_vert" id="kiran-menu-btn" onclick="toggleMenu()" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+<!-- Dropdown Menu -->
+<div class="hidden absolute right-0 top-9 z-20 w-40 bg-surface-container-lowest rounded-xl border border-outline-variant/70 shadow-lg py-1.5" id="kiran-menu">
+<button class="w-full px-3.5 py-2 text-left text-xs font-medium text-on-surface hover:bg-surface-container-low flex items-center gap-2.5" onclick="handleMenuAction('Edit')" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="edit">edit</span>
+<span>Edit</span>
+</button>
+<button class="w-full px-3.5 py-2 text-left text-xs font-medium text-on-surface hover:bg-surface-container-low flex items-center gap-2.5" onclick="handleMenuAction('Re-scan')" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="refresh">refresh</span>
+<span>Re-scan</span>
+</button>
+<div class="my-1 border-t border-outline-variant/40"></div>
+<button class="w-full px-3.5 py-2 text-left text-xs font-medium text-tertiary hover:bg-error-container/40 flex items-center gap-2.5" onclick="handleMenuAction('Remove')" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary" data-icon="delete">delete</span>
+<span>Remove</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Toggle Switch Row -->
+<div class="pt-3 border-t border-outline-variant/40 flex items-center justify-between gap-3">
+<span class="text-xs font-medium text-on-surface">Auto-match new events</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="auto-match-toggle" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow-sm transition duration-200 ease-in-out translate-x-5"></span>
+</button>
+</div>
+</article>
+</section>
+<!-- Dashed-border "+ Add Family Member Face" Card Button -->
+<button class="mt-1 w-full rounded-xl border border-dashed border-outline/60 bg-surface-container-low/50 hover:bg-surface-container-low active:scale-[0.99] transition-all duration-200 p-4 flex items-center justify-center gap-2.5 text-primary min-h-[56px]" onclick="openAddToast()" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="add_a_photo">add_a_photo</span>
+<span class="text-sm font-semibold tracking-wide">+ Add Family Member Face</span>
+</button>
+</main>
+<!-- Footer -->
+<footer class="px-4 py-6 text-center mt-auto">
+<p class="text-[11px] font-medium tracking-[0.12em] uppercase text-on-surface-variant/80">
+        Purusharth Studio Â· Since 1995 Â· Rajkot
+      </p>
+</footer>
+</div>
+<!-- Subtle Toast Feedback -->
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-inverse-surface text-inverse-on-surface text-xs font-medium px-4 py-2.5 rounded-full shadow-md whitespace-nowrap" id="toast">
+    Action triggered
+  </div>
+<script>
+    function toggleMenu() {
+      const menu = document.getElementById('kiran-menu');
+      const btn = document.getElementById('kiran-menu-btn');
+      const isHidden = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', String(isHidden));
+    }
+
+    document.addEventListener('click', function(e) {
+      const menu = document.getElementById('kiran-menu');
+      const btn = document.getElementById('kiran-menu-btn');
+      if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    function toggleSwitch(el) {
+      const isChecked = el.getAttribute('aria-checked') === 'true';
+      const knob = el.querySelector('span');
+      el.setAttribute('aria-checked', String(!isChecked));
+      if (!isChecked) {
+        el.classList.remove('bg-surface-container-highest');
+        el.classList.add('bg-primary-container');
+        knob.classList.remove('translate-x-0');
+        knob.classList.add('translate-x-5');
+        showToast('Auto-match enabled for Kiran Pancholi');
+      } else {
+        el.classList.remove('bg-primary-container');
+        el.classList.add('bg-surface-container-highest');
+        knob.classList.remove('translate-x-5');
+        knob.classList.add('translate-x-0');
+        showToast('Auto-match paused for Kiran Pancholi');
+      }
+    }
+
+    function handleMenuAction(action) {
+      document.getElementById('kiran-menu').classList.add('hidden');
+      document.getElementById('kiran-menu-btn').setAttribute('aria-expanded', 'false');
+      showToast(action + ' selected for Kiran Pancholi');
+    }
+
+    function openAddToast() {
+      showToast('Ready to scan a new family member face');
+    }
+
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+  </script>
+</body></html>

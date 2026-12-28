@@ -1,14 +1,33 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
+import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+  DEFAULT_FONT_THEME_ID,
+  FontThemeId,
+  getFontTheme,
+} from '@/constants/font-themes';
+import { ThemeColors } from '@/constants/theme';
+import { useStudio } from '@/context/studio-context';
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+  const systemScheme = useColorScheme();
+  let mode: 'light' | 'dark' = systemScheme === 'dark' ? 'dark' : 'light';
+  let fontThemeId: FontThemeId = DEFAULT_FONT_THEME_ID;
+  try {
+    const studio = useStudio();
+    mode = studio.galleryTheme;
+    fontThemeId = studio.fontThemeId;
+  } catch {
+    mode = 'light';
+    fontThemeId = DEFAULT_FONT_THEME_ID;
+  }
 
-  return Colors[theme];
+  const fontTheme = getFontTheme(fontThemeId);
+
+  return {
+    mode,
+    isDark: mode === 'dark',
+    colors: ThemeColors[mode],
+    fonts: fontTheme.fonts,
+    fontTheme,
+  };
 }

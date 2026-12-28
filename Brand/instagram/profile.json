@@ -1,0 +1,195 @@
+﻿{
+    "brandName":  "Purusharth Studio",
+    "handle":  "@purusharth_studio_",
+    "ownerName":  "DHAVAL KAKADIYA",
+    "verified":  true,
+    "heritage":  "Since 1995",
+    "location":  "Rajkot, Gujarat, India",
+    "profileUrl":  "https://www.instagram.com/purusharth_studio_/?hl=en",
+    "threadsUrl":  "https://www.threads.com/@purusharth_studio_",
+    "youtubeUrl":  "https://www.youtube.com/channel/UC1-za0RGxUxczMpkUybcbkQ",
+    "stats":  {
+                  "followersDisplayed":  "16.8K",
+                  "followersMeta":  "17K",
+                  "followingDisplayed":  "7,669",
+                  "followingMeta":  "7,932",
+                  "totalPosts":  1394
+              },
+    "bioLines":  [
+                     "Wedding Photographer in Rajkot",
+                     "Candid | Pre-Wedding | Wedding Films",
+                     "Capturing Timeless Moments",
+                     "Enquire for Bookings"
+                 ],
+    "sampledBrandColors":  {
+                               "primaryRosewoodTerracotta":  "#8C5851",
+                               "secondaryDustyClay":  "#B6988F",
+                               "heritageOxblood":  "#500103",
+                               "canvasWarmIvory":  "#F8F6F1",
+                               "inkEspressoCharcoal":  "#1A1615"
+                           },
+    "logoFile":  "media/logo_profile_pic.jpg",
+    "screenshotFile":  "../../Reference/instagram_purusharth_studio_profile.png",
+    "highlights":  [
+                       {
+                           "index":  1,
+                           "label":  "WEDDING",
+                           "url":  "https://www.instagram.com/stories/highlights/18185613181441294/?hl=en",
+                           "localCover":  "media/highlights/1_wedding.jpg"
+                       },
+                       {
+                           "index":  2,
+                           "label":  "ENGAGEMENT",
+                           "url":  "https://www.instagram.com/stories/highlights/18236043388332925/?hl=en",
+                           "localCover":  "media/highlights/2_engagement.jpg"
+                       },
+                       {
+                           "index":  3,
+                           "label":  "BRIDES",
+                           "url":  "https://www.instagram.com/stories/highlights/18050845301830120/?hl=en",
+                           "localCover":  "media/highlights/3_brides.jpg"
+                       },
+                       {
+                           "index":  4,
+                           "label":  "BABY SHOWER",
+                           "url":  "https://www.instagram.com/stories/highlights/18655874932059593/?hl=en",
+                           "localCover":  "media/highlights/4_baby_shower.jpg"
+                       },
+                       {
+                           "index":  5,
+                           "label":  "KANKU PAGLA",
+                           "url":  "https://www.instagram.com/stories/highlights/18646300546040054/?hl=en",
+                           "localCover":  "media/highlights/5_kanku_pagla.jpg"
+                       },
+                       {
+                           "index":  6,
+                           "label":  "â STORIES",
+                           "url":  "https://www.instagram.com/stories/highlights/17992117107085375/?hl=en",
+                           "localCover":  "media/highlights/6_stories.jpg"
+                       },
+                       {
+                           "index":  7,
+                           "label":  "BTS",
+                           "url":  "https://www.instagram.com/stories/highlights/17992238324996462/?hl=en",
+                           "localCover":  "media/highlights/7_bts.jpg"
+                       },
+                       {
+                           "index":  8,
+                           "label":  "PANCHMASI",
+                           "url":  "https://www.instagram.com/stories/highlights/17892520485622026/?hl=en",
+                           "localCover":  "media/highlights/8_panchmasi.jpg"
+                       }
+                   ],
+    "publiclyVisiblePosts":  [
+                                 {
+                                     "index":  1,
+                                     "shortcode":  "DhM6dl0TKAI",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DhM6dl0TKAI/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on December 20, 2026. May be an image of one or more people, henna, makeup, wedding and text.",
+                                     "localThumbnail":  "media/posts/1_reel_DhM6dl0TKAI.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  2,
+                                     "shortcode":  "DhIiHRSkTWg",
+                                     "type":  "carousel_or_post",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/p/DhIiHRSkTWg/?hl=en",
+                                     "alt":  "Photo by DHAVAL KAKADIYA on December 19, 2026.",
+                                     "localThumbnail":  "media/posts/2_post_DhIiHRSkTWg.jpg",
+                                     "dimensions":  "512x640"
+                                 },
+                                 {
+                                     "index":  3,
+                                     "shortcode":  "DhC7viZRLIS",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DhC7viZRLIS/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on December 17, 2026. May be an image of one or more people, henna, makeup, wedding and text.",
+                                     "localThumbnail":  "media/posts/3_reel_DhC7viZRLIS.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  4,
+                                     "shortcode":  "Dg0G6ErNSYa",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/Dg0G6ErNSYa/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on December 11, 2026. May be an image of one or more people, henna, makeup, wedding and text.",
+                                     "localThumbnail":  "media/posts/4_reel_Dg0G6ErNSYa.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  5,
+                                     "shortcode":  "Dgsd6wNESME",
+                                     "type":  "carousel_or_post",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/p/Dgsd6wNESME/?hl=en",
+                                     "alt":  "Photo by DHAVAL KAKADIYA on December 08, 2026.",
+                                     "localThumbnail":  "media/posts/5_post_Dgsd6wNESME.jpg",
+                                     "dimensions":  "513x640"
+                                 },
+                                 {
+                                     "index":  6,
+                                     "shortcode":  "DgneHk1TY1f",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DgneHk1TY1f/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on December 06, 2026. May be an image of one or more people, henna, makeup, wedding and text.",
+                                     "localThumbnail":  "media/posts/6_reel_DgneHk1TY1f.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  7,
+                                     "shortcode":  "DgiFWmzhSgL",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DgiFWmzhSgL/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on December 04, 2026. May be an image of one or more people, henna, makeup, people kissing, wedding and text.",
+                                     "localThumbnail":  "media/posts/7_reel_DgiFWmzhSgL.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  8,
+                                     "shortcode":  "Dgc1Dw_jQlI",
+                                     "type":  "carousel_or_post",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/p/Dgc1Dw_jQlI/?hl=en",
+                                     "alt":  "Photo by DHAVAL KAKADIYA on December 02, 2026.",
+                                     "localThumbnail":  "media/posts/8_post_Dgc1Dw_jQlI.jpg",
+                                     "dimensions":  "513x640"
+                                 },
+                                 {
+                                     "index":  9,
+                                     "shortcode":  "DgF_RYXzsOH",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DgF_RYXzsOH/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on November 23, 2026. May be an image of one or more people, henna, makeup, wedding and text.",
+                                     "localThumbnail":  "media/posts/9_reel_DgF_RYXzsOH.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  10,
+                                     "shortcode":  "DgQAJsAzsI-",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/DgQAJsAzsI-/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on November 27, 2026. May be an image of one or more people, makeup, people kissing, wedding and text.",
+                                     "localThumbnail":  "media/posts/10_reel_DgQAJsAzsI-.jpg",
+                                     "dimensions":  "360x640"
+                                 },
+                                 {
+                                     "index":  11,
+                                     "shortcode":  "DgAiqoTmTcR",
+                                     "type":  "carousel_or_post",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/p/DgAiqoTmTcR/?hl=en",
+                                     "alt":  "Photo by DHAVAL KAKADIYA on November 21, 2026.",
+                                     "localThumbnail":  "media/posts/11_post_DgAiqoTmTcR.jpg",
+                                     "dimensions":  "513x640"
+                                 },
+                                 {
+                                     "index":  12,
+                                     "shortcode":  "Df7bvN9xd31",
+                                     "type":  "reel",
+                                     "url":  "https://www.instagram.com/purusharth_studio_/reel/Df7bvN9xd31/?hl=en",
+                                     "alt":  "Video by DHAVAL KAKADIYA on November 19, 2026. May be an image of one or more people, makeup, people kissing, wedding and text.",
+                                     "localThumbnail":  "media/posts/12_reel_Df7bvN9xd31.jpg",
+                                     "dimensions":  "360x640"
+                                 }
+                             ],
+    "scrapeNotes":  "Collected all publicly visible profile data without login. Deeper post pagination, captions, and story archives require Instagram authentication.",
+    "scrapedAt":  "2026-12-27T16:58:25.648Z"
+}

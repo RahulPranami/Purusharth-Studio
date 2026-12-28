@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Photos of You — Vidhi &amp; Raj · Purusharth Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed-variant": "#58413a",
+            "secondary-fixed-dim": "#e0bfb6",
+            "secondary": "#725951",
+            "on-secondary-container": "#765d55",
+            "on-error": "#ffffff",
+            "surface-dim": "#dbdad5",
+            "on-primary-fixed": "#34100c",
+            "background": "#fbf9f4",
+            "surface-container-high": "#eae8e3",
+            "outline": "#847371",
+            "surface-bright": "#fbf9f4",
+            "on-primary-fixed-variant": "#683a34",
+            "tertiary-fixed-dim": "#ffb4ab",
+            "on-tertiary-fixed": "#410002",
+            "tertiary": "#8b2d26",
+            "outline-variant": "#d6c2bf",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#fad8ce",
+            "secondary-fixed": "#fddbd1",
+            "on-primary-container": "#ffdcd7",
+            "error": "#ba1a1a",
+            "on-surface": "#1b1c19",
+            "primary-fixed": "#ffdad5",
+            "tertiary-fixed": "#ffdad5",
+            "primary-container": "#8c5851",
+            "primary": "#70413a",
+            "inverse-on-surface": "#f2f1ec",
+            "inverse-primary": "#f8b6ad",
+            "surface-container-low": "#f5f3ee",
+            "on-surface-variant": "#524342",
+            "surface-container": "#f0eee9",
+            "tertiary-container": "#ab443b",
+            "surface": "#fbf9f4",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#f8b6ad",
+            "inverse-surface": "#30312e",
+            "on-background": "#1b1c19",
+            "on-tertiary-fixed-variant": "#822620",
+            "on-primary": "#ffffff",
+            "on-tertiary-container": "#ffdcd7",
+            "surface-container-highest": "#e4e2dd",
+            "on-secondary-fixed": "#291711",
+            "surface-tint": "#84514a",
+            "surface-variant": "#e4e2dd"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.96);
+        opacity: 0.75;
+      }
+      70% {
+        transform: scale(1.16);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.16);
+        opacity: 0;
+      }
+    }
+    .animate-pulse-ring {
+      animation: pulseRing 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes shimmerSweep {
+      0% {
+        transform: translateX(-100%);
+      }
+      100% {
+        transform: translateX(100%);
+      }
+    }
+    .skeleton-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      animation: shimmerSweep 1.8s ease-in-out infinite;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed min-h-screen flex justify-center">
+<div class="w-full max-w-md min-h-screen bg-surface flex flex-col">
+<!-- Focused Task Top Bar -->
+<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<button aria-label="Back to gallery" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200" data-icon="arrow_back" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div>
+<h1 class="font-headline text-xl font-medium tracking-tight text-on-surface leading-tight">Photos of You</h1>
+<p class="font-body text-[11px] font-medium tracking-[0.1em] uppercase text-on-surface-variant mt-0.5">Vidhi &amp; Raj · AI Face Match</p>
+</div>
+</div>
+<div class="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant/60 flex items-center justify-center text-primary" data-icon="face">
+<span class="material-symbols-outlined text-[19px]">face</span>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 pt-2 pb-8 space-y-5">
+<!-- AI Face Match Scanning Card -->
+<section class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 shadow-sm">
+<div class="flex items-center gap-4">
+<!-- Circular Selfie Avatar with Pulsing Ring -->
+<div class="relative flex-shrink-0 w-16 h-16 flex items-center justify-center">
+<span class="absolute inset-0 rounded-full border-2 border-primary-container animate-pulse-ring"></span>
+<span class="absolute -inset-1 rounded-full bg-primary-fixed/40 animate-pulse"></span>
+<div class="relative w-16 h-16 rounded-full overflow-hidden border-2 border-primary-container bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Editorial close-up portrait of a young Indian woman named Maitri Pancholi smiling warmly in soft natural daylight, wearing an ivory and dusty rose silk kurta with subtle gold earrings, warm archival ivory background, refined luxury wedding guest aesthetic, crisp focus, gentle film grain." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC71B8XDOVJWI7ot692z7rqpCdplGPKsmnhXe23J1Av69b-7OlZtbdCA0kUOBqS1C4319tP-QUdj4dK7Sm_Gw0uMAmdd-9kM3GA_6zZ_hAy8Rijh9tL6Hx_vL2jEG_nX3xpj5JCgkcFIVmz0E6Ti-mF8Lf1NESXA7WzBT-2qo7cVDh-ZXOWwHWpCvF48A_tZP6GJqSlK7dv-XXX3cyOOGNsXAq7wDd3FKhtZ18xsZo"/>
+</div>
+</div>
+<!-- Identity & Status Badge -->
+<div class="flex-1 min-w-0">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/70 text-on-secondary-fixed-variant mb-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span>
+<span class="text-[11px] font-semibold tracking-wide">Scanning 108 Photos...</span>
+</div>
+<h2 class="font-headline text-lg font-medium text-on-surface tracking-tight truncate">Maitri Pancholi</h2>
+<p class="text-xs text-on-surface-variant mt-0.5">Matching your face across Vidhi &amp; Raj's gallery</p>
+</div>
+</div>
+<!-- Linear Progress Bar -->
+<div class="mt-5">
+<div class="flex items-center justify-between text-xs mb-2">
+<span class="text-on-surface-variant font-medium">67 of 108 photos scanned · <span class="text-primary font-semibold">7 matches found so far</span></span>
+<span class="font-semibold text-primary">62%</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full rounded-full bg-primary-container transition-all duration-500" style="width: 62%;"></div>
+</div>
+</div>
+<!-- Secondary Actions -->
+<div class="mt-4 pt-3.5 border-t border-outline-variant/40 flex items-center justify-between">
+<button class="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant transition-colors py-1" type="button">
+            Run in Background
+          </button>
+<button class="text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors py-1" type="button">
+            Cancel
+          </button>
+</div>
+</section>
+<!-- Filter Pills -->
+<section aria-label="Filter matched photos" class="flex items-center gap-2 overflow-x-auto pb-1">
+<button class="filter-pill px-4 py-2 rounded-full text-xs font-semibold bg-primary-container text-on-primary transition-all active:scale-95 whitespace-nowrap" data-filter="all" type="button">
+          All Matches
+        </button>
+<button class="filter-pill px-4 py-2 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/60 hover:bg-surface-container transition-all active:scale-95 whitespace-nowrap" data-filter="wedding" type="button">
+          Wedding
+        </button>
+<button class="filter-pill px-4 py-2 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/60 hover:bg-surface-container transition-all active:scale-95 whitespace-nowrap" data-filter="engagement" type="button">
+          Engagement
+        </button>
+</section>
+<!-- 3-Column Photo Grid (6 Matched Photos + Warm Skeleton Shimmer Placeholders) -->
+<section aria-label="Matched photos grid" class="grid grid-cols-3 gap-2">
+<!-- Match 1 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="wedding">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Candid editorial wedding photograph of Maitri Pancholi laughing with the bride Vidhi during the daytime wedding ceremony, dressed in a pastel rosewood and ivory lehenga, warm golden sunlight filtering through floral mandap drapes, soft archival film color palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBivZ50lgqVUY-yXOqWIou_9SlAL3ZF2JNrzWApJE2v8LGSbqTHmqkiD-T9Cs6ySCZQvj4s74Qc01fZXyAvhX4BZpWhslmOtfz5WC4xckgx7YrL_uodwNw9H0rEV_lrv_BUOadrsMDg8LcoBWUQZcqhp9TGgbhv1xSNZyHNLOPoNXj7l3xrSx-X972JO31Xuac2UGX52aEAdjGzsppkD-H9Wlf7kc7jVR5-eQbb8cE"/>
+</div>
+<!-- Match 2 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="engagement">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Editorial engagement celebration photograph showing Maitri Pancholi clapping joyfully in the foreground while Vidhi and Raj exchange rings, warm ivory and terracotta ambient lighting, luxury Indian wedding photography style with rich natural skin tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA_sxcuEwZstENyB6go3baoWtqHErdSQvUbOwLF0t1I5rWVqtcGEGlOC9VbCY5tWYdF5ysx-f2V14J2jANzELbyYabcvdaP7lcUpQIh-QJgcVouB5jOUDTf_jd5ndUQ7oGoagJ5biSoMpuFK2-GNi6cyBqLyiYC06t5-pm_gxlyL5K7ndFId5KVmgRPpdPqmqS-1nki7JOrmNQnJLxRtVBQhHjsazgX8G7Ipxc81Zc"/>
+</div>
+<!-- Match 3 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="wedding">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Graceful portrait of Maitri Pancholi holding a brass thali with marigold petals during the wedding welcome ritual, wearing a dusty clay silk saree with delicate gold embroidery, warm archival cream background, soft editorial depth of field." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVPhvAKV4vHqk5FwSwexr3TMSd4zD3Ro-lVdCPyyrrWvo9hO-2jgIFFO7rmea3Ww-upjInhQ7nppIQXdGuQkKHs9AqkKc7kDujKULdXnJPxu9BF7ksmHLU6TFkMvFa6UYaLTMHzUCt4xnlZFthui4m4VIk0wqFo0ehCIAAhniL5TJ0ar-MS19OVjc9vvD00kfTplzUNzzOAth8l81u3lr8lTfLC5WKlcCfkZ9TmGE"/>
+</div>
+<!-- Match 4 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="wedding">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Joyful group candid from Vidhi and Raj's wedding sangeet night featuring Maitri Pancholi dancing with family members under warm Edison bulb garlands, espresso charcoal shadows and warm ivory highlights, authentic luxury documentary wedding photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRYa-CKBF_4d09s8BDV4oemtIiLCbK8NQo8AOcPiSyQm67PecDAr59D8h9fSZ6TQIcRmk_DKoSoNqyBIr3LwTj1kWCinhNctHgv0ozjtdT00LMAba3D5_TY3lkCurmGPaFAIgs1sn74yA4GVftEYcgYHHtjzwx83VbH-fGVQnIaMPp8TwwNQIpGrO4hmh02KK4w8MPk51fFImkgZIt1umNnedC1o1BFjnkGtw8JQM"/>
+</div>
+<!-- Match 5 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="engagement">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Softly lit indoor portrait of Maitri Pancholi seated beside floral arrangements at the engagement dinner, wearing pearl drop earrings and a warm terracotta tissue dupatta, serene editorial expression, cohesive warm ivory and rosewood tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUAJbXzPRbz_t7HnpARSfvjA-K-IHpMcYI8D6586f9wpFfk_K0EPb7ECLx4fxTDtHXUqoJDXNFc593r3rGuroaEegHqYvcNUJHcla6ZHCMq-s-tUPCyEw2P-Fuv4PcbzD4YJjqMwDOA2qiEqnYyNBempYVt3b_StXn635Hw6OJMt_rYWbbTx_dV4HAfGKzE9QsCAyAWUYTqvrCj3FgMGBgtF65XSCLFEDHt9hBs2w"/>
+</div>
+<!-- Match 6 -->
+<div class="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container relative group cursor-pointer" data-category="wedding">
+<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" data-alt="Emotional wedding ceremony moment capturing Maitri Pancholi watching the pheras with a gentle smile, soft natural morning light in an outdoor heritage courtyard, warm linen and terracotta color palette, timeless luxury wedding photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOaeOB4T9zXPD8o-536kQ50KqKOVjIbgrw_G1NU_GVVoaSZMAVRIIsnK_IOPMYm9Hu7oOq7KoIJ1_rzLyZMzf498vO9PTyxIFll4Bd-3Ri1EeUB3J2LG-xdfH4IKKFKl31MG59PHcWUPnrtEvE4LucVcGAKfJmcYUMmJvr_MGkx4pAMfvo0n7aVjFQxB2L67Ilae1Gs2eBLp5RVfyfR8M4TX9tegKGmHH54PISFDc"/>
+</div>
+<!-- Warm Skeleton Shimmer Placeholders -->
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+<div aria-hidden="true" class="aspect-[3/4] rounded-xl bg-surface-container-low border border-outline-variant/40 relative overflow-hidden skeleton-shimmer"></div>
+</section>
+</main>
+<!-- Bottom Heritage Attribution -->
+<footer class="px-4 py-6 text-center">
+<p class="font-body text-[11px] font-medium tracking-[0.12em] uppercase text-on-surface-variant">
+        Purusharth Studio · Since 1995 · Rajkot
+      </p>
+</footer>
+</div>
+<script>
+    const pills = document.querySelectorAll('.filter-pill');
+    const photoCards = document.querySelectorAll('[data-category]');
+
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        const selected = pill.getAttribute('data-filter');
+
+        pills.forEach(p => {
+          p.classList.remove('bg-primary-container', 'text-on-primary', 'font-semibold');
+          p.classList.add('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant/60', 'font-medium');
+        });
+
+        pill.classList.remove('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant/60', 'font-medium');
+        pill.classList.add('bg-primary-container', 'text-on-primary', 'font-semibold');
+
+        photoCards.forEach(card => {
+          const category = card.getAttribute('data-category');
+          if (selected === 'all' || category === selected) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

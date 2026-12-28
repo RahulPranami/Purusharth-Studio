@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Clients &amp; Users — Purusharth Studio Console</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#ffdad5",
+            "primary": "#70413a",
+            "primary-fixed-dim": "#f8b6ad",
+            "on-surface-variant": "#524342",
+            "surface-container-low": "#f5f3ee",
+            "outline": "#847371",
+            "surface-dim": "#dbdad5",
+            "on-tertiary": "#ffffff",
+            "surface-container": "#f0eee9",
+            "secondary-fixed-dim": "#e0bfb6",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#822620",
+            "primary-container": "#8c5851",
+            "surface-variant": "#e4e2dd",
+            "on-tertiary-fixed": "#410002",
+            "tertiary-fixed": "#ffdad5",
+            "background": "#fbf9f4",
+            "tertiary-fixed-dim": "#ffb4ab",
+            "surface-bright": "#fbf9f4",
+            "on-primary-container": "#ffdcd7",
+            "surface-tint": "#84514a",
+            "secondary-container": "#fad8ce",
+            "on-primary-fixed": "#34100c",
+            "tertiary": "#8b2d26",
+            "on-tertiary-container": "#ffdcd7",
+            "on-surface": "#1b1c19",
+            "on-error": "#ffffff",
+            "error-container": "#ffdad6",
+            "inverse-primary": "#f8b6ad",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#fddbd1",
+            "outline-variant": "#d6c2bf",
+            "on-primary-fixed-variant": "#683a34",
+            "inverse-surface": "#30312e",
+            "on-background": "#1b1c19",
+            "surface-container-high": "#eae8e3",
+            "surface-container-highest": "#e4e2dd",
+            "on-secondary-fixed": "#291711",
+            "on-error-container": "#93000a",
+            "surface": "#fbf9f4",
+            "on-secondary-container": "#765d55",
+            "secondary": "#725951",
+            "on-secondary-fixed-variant": "#58413a",
+            "on-secondary": "#ffffff",
+            "tertiary-container": "#ab443b",
+            "inverse-on-surface": "#f2f1ec",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="min-h-screen flex bg-surface">
+<!-- 1. Persistent Left Admin Sidebar -->
+<aside class="w-64 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between sticky top-0 h-screen">
+<div>
+<!-- Brand Header -->
+<div class="px-5 py-6 flex items-center gap-3 border-b border-outline-variant/60">
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-base font-medium tracking-tight shrink-0 shadow-sm">
+            PS
+          </div>
+<div class="min-w-0">
+<div class="font-headline text-lg font-medium tracking-tight text-on-surface leading-tight truncate">Purusharth Studio</div>
+<div class="text-[10px] font-semibold tracking-[0.14em] text-on-surface-variant uppercase mt-0.5">STUDIO CONSOLE</div>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav class="px-3 py-5 space-y-1">
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span>Overview</span>
+</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">photo_library</span>
+<span>Events</span>
+</span>
+<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">12</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+<span>Approvals</span>
+</span>
+<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">18</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold bg-primary-container text-on-primary shadow-sm transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined material-symbols-filled text-[20px]">group</span>
+<span>Users</span>
+</span>
+<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-on-primary/20 text-on-primary">412</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">cloud_upload</span>
+<span>Uploads &amp; NAS</span>
+</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">admin_panel_settings</span>
+<span>Staff &amp; Storage</span>
+</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Profile Card -->
+<div class="p-4 border-t border-outline-variant/60 space-y-3">
+<div class="flex items-center gap-3 px-1">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center text-xs font-semibold shrink-0">
+            DK
+          </div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-on-surface truncate">Dhaval Kakadiya</div>
+<div class="text-xs text-on-surface-variant truncate">Owner Admin</div>
+</div>
+</div>
+<button class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">swap_horiz</span>
+<span>Switch to Client View</span>
+</button>
+</div>
+</aside>
+<!-- 2. Main Directory Panel + 3. Right Slide-Over Inspector -->
+<div class="flex-1 flex min-w-0">
+<!-- Main Directory Panel -->
+<main class="flex-1 min-w-0 px-8 py-8 overflow-y-auto">
+<!-- Header -->
+<header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-outline-variant/70">
+<div>
+<h1 class="font-headline text-3xl font-medium tracking-tight text-on-surface">Clients &amp; Users</h1>
+<p class="text-sm text-on-surface-variant mt-1">View every signed-up guest, linked events, and manage future storage quotas.</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<button class="h-11 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>Export CSV</span>
+</button>
+<button class="h-11 px-5 rounded-xl bg-primary-container text-on-primary text-sm font-semibold hover:bg-primary transition-colors shadow-sm flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+<span>+ Invite User</span>
+</button>
+</div>
+</header>
+<!-- Toolbar -->
+<section class="mt-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-3 flex-1">
+<!-- Search Input -->
+<div class="relative flex-1 min-w-[240px] max-w-sm">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-10 pl-10 pr-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary" id="userSearchInput" placeholder="Search name, phone, or email..." type="text"/>
+</div>
+<!-- Event Filter Dropdown -->
+<div class="relative">
+<select class="h-10 pl-3.5 pr-9 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="eventFilter">
+<option value="all">All Events</option>
+<option value="Vidhi &amp; Raj">Vidhi &amp; Raj</option>
+<option value="Parth &amp; Prashansha">Parth &amp; Prashansha</option>
+<option value="Kanku Pagla">Kanku Pagla</option>
+</select>
+</div>
+</div>
+<!-- Role Filter Pills -->
+<div class="flex flex-wrap items-center gap-2" id="roleFilterPills">
+<button class="role-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary-container text-on-primary transition-colors" data-role="All" type="button">All</button>
+<button class="role-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors" data-role="Admin" type="button">Admins</button>
+<button class="role-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors" data-role="Full Access" type="button">Full Access</button>
+<button class="role-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors" data-role="Guest" type="button">Guest</button>
+<button class="role-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors" data-role="Near Quota" type="button">Near Quota</button>
+</div>
+</section>
+<!-- Clean Data Table -->
+<section class="mt-6 bg-surface-container-lowest rounded-2xl border border-outline-variant shadow-sm overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/70 text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
+<th class="py-3.5 px-5">User</th>
+<th class="py-3.5 px-4">Linked Events</th>
+<th class="py-3.5 px-4">Highest Role</th>
+<th class="py-3.5 px-4">Storage Used / Quota</th>
+<th class="py-3.5 px-5 text-right">Last Active</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-sm" id="usersTableBody">
+<!-- Row 1: Maitri Pancholi -->
+<tr class="user-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-events="Vidhi &amp; Raj,Parth &amp; Prashansha" data-name="Maitri Pancholi" data-near-quota="false" data-phone="+91 97••• ••880" data-role="Admin" data-user-id="maitri">
+<td class="py-4 px-5">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center text-xs font-semibold shrink-0">
+                        MP
+                      </div>
+<div>
+<div class="font-semibold text-on-surface">Maitri Pancholi</div>
+<div class="text-xs text-on-surface-variant">+91 97••• ••880</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface">Vidhi &amp; Raj</span>
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface">Parth &amp; Prashansha</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed">Admin</span>
+</td>
+<td class="py-4 px-4 min-w-[180px]">
+<div class="flex items-center justify-between text-xs mb-1.5">
+<span class="font-medium text-on-surface">1.2 GB / 5 GB</span>
+<span class="text-on-surface-variant">24%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 24%;"></div>
+</div>
+</td>
+<td class="py-4 px-5 text-right text-xs text-on-surface-variant whitespace-nowrap">2 hrs ago</td>
+</tr>
+<!-- Row 2: Haresh Patel (Selected) -->
+<tr class="user-row cursor-pointer bg-primary-fixed/35 hover:bg-primary-fixed/45 transition-colors" data-events="Vidhi &amp; Raj" data-name="Haresh Patel" data-near-quota="true" data-phone="+91 98••• ••214" data-role="Full Access" data-user-id="haresh">
+<td class="py-4 px-5">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center text-xs font-semibold shrink-0">
+                        HP
+                      </div>
+<div>
+<div class="font-semibold text-on-surface">Haresh Patel</div>
+<div class="text-xs text-on-surface-variant">+91 98••• ••214</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container-lowest border border-outline-variant text-on-surface">Vidhi &amp; Raj</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-fixed">Full Access</span>
+</td>
+<td class="py-4 px-4 min-w-[180px]">
+<div class="flex items-center justify-between text-xs mb-1.5">
+<span class="font-semibold text-tertiary">4.3 GB / 5 GB</span>
+<span class="font-semibold text-tertiary">86%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-tertiary-container" style="width: 86%;"></div>
+</div>
+</td>
+<td class="py-4 px-5 text-right text-xs text-on-surface-variant whitespace-nowrap">12 mins ago</td>
+</tr>
+<!-- Row 3: Jisha Shah -->
+<tr class="user-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-events="Vidhi &amp; Raj" data-name="Jisha Shah" data-near-quota="false" data-phone="+91 94••• ••712" data-role="Guest" data-user-id="jisha">
+<td class="py-4 px-5">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center text-xs font-semibold shrink-0">
+                        JS
+                      </div>
+<div>
+<div class="font-semibold text-on-surface">Jisha Shah</div>
+<div class="text-xs text-on-surface-variant">+91 94••• ••712</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface">Vidhi &amp; Raj</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container-high text-on-surface-variant">Guest</span>
+</td>
+<td class="py-4 px-4 min-w-[180px]">
+<div class="flex items-center justify-between text-xs mb-1.5">
+<span class="font-medium text-on-surface">0.2 GB / 2 GB</span>
+<span class="text-on-surface-variant">10%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 10%;"></div>
+</div>
+</td>
+<td class="py-4 px-5 text-right text-xs text-on-surface-variant whitespace-nowrap">1 day ago</td>
+</tr>
+<!-- Row 4: Biren Patel -->
+<tr class="user-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-events="Parth &amp; Prashansha,Kanku Pagla" data-name="Biren Patel" data-near-quota="false" data-phone="+91 98••• ••334" data-role="Full Access" data-user-id="biren">
+<td class="py-4 px-5">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center text-xs font-semibold shrink-0">
+                        BP
+                      </div>
+<div>
+<div class="font-semibold text-on-surface">Biren Patel</div>
+<div class="text-xs text-on-surface-variant">+91 98••• ••334</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface">Parth &amp; Prashansha</span>
+<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface">Kanku Pagla</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-fixed">Full Access</span>
+</td>
+<td class="py-4 px-4 min-w-[180px]">
+<div class="flex items-center justify-between text-xs mb-1.5">
+<span class="font-medium text-on-surface">2.1 GB / 5 GB</span>
+<span class="text-on-surface-variant">42%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 42%;"></div>
+</div>
+</td>
+<td class="py-4 px-5 text-right text-xs text-on-surface-variant whitespace-nowrap">3 days ago</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+<!-- 3. Open Right Slide-Over Inspector Drawer (selected: Haresh Patel) -->
+<aside class="w-96 shrink-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col justify-between sticky top-0 h-screen shadow-lg" id="inspectorDrawer">
+<div class="overflow-y-auto flex-1">
+<!-- Drawer Header -->
+<div class="p-6 border-b border-outline-variant/70 flex items-start justify-between gap-3">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-lg font-medium shrink-0" id="drawerAvatar">
+                HP
+              </div>
+<div>
+<div class="flex items-center gap-2">
+<h2 class="font-headline text-xl font-medium text-on-surface leading-tight" id="drawerName">Haresh Patel</h2>
+</div>
+<div class="text-xs text-on-surface-variant mt-0.5" id="drawerPhone">+91 98241 ••214</div>
+<span class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-container-low text-on-surface border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                  Active
+                </span>
+</div>
+</div>
+<button aria-label="Close inspector" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" id="closeDrawerBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-6 space-y-6">
+<!-- Storage Quota Card -->
+<div class="p-4 rounded-2xl bg-surface-container-low border border-outline-variant/80 space-y-4">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold uppercase tracking-[0.12em] text-on-surface-variant">User Storage Limit</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">warning</span>
+</div>
+<div>
+<div class="flex items-center justify-between text-xs mb-1.5">
+<span class="font-semibold text-on-surface" id="drawerUsageText">4.3 GB of 5 GB used (86%)</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full rounded-full bg-tertiary-container" id="drawerUsageBar" style="width: 86%;"></div>
+</div>
+</div>
+<!-- Segmented Quota Selector -->
+<div>
+<div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-surface-container-lowest border border-outline-variant" id="quotaSelector">
+<button class="quota-btn py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-quota="2 GB" type="button">2 GB</button>
+<button class="quota-btn py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-on-primary shadow-sm transition-colors" data-quota="5 GB" type="button">5 GB</button>
+<button class="quota-btn py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-quota="10 GB" type="button">10 GB</button>
+<button class="quota-btn py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-quota="Unlimited" type="button">Unlim</button>
+<button class="quota-btn py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-quota="Custom" type="button">Custom</button>
+</div>
+</div>
+<p class="text-[11px] leading-relaxed text-on-surface-variant">
+                Applies to personal uploads and originals; event studio files count toward studio storage.
+              </p>
+</div>
+<!-- Linked Events / Groups List -->
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Linked Events / Groups</h3>
+</div>
+<div class="space-y-2.5" id="drawerEventsList">
+<div class="p-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest flex items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="text-sm font-semibold text-on-surface truncate">Vidhi &amp; Raj</div>
+<div class="text-[11px] text-on-surface-variant">Wedding · Nov 2024</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<select class="h-8 pl-2.5 pr-7 rounded-lg border border-outline-variant bg-surface-container-low text-xs font-medium text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+<option selected="">Full Access</option>
+<option>Admin</option>
+<option>Guest</option>
+</select>
+<button class="text-xs font-medium text-tertiary hover:underline px-1.5 py-1" type="button">Remove</button>
+</div>
+</div>
+</div>
+<button class="w-full h-10 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Assign to Another Event</span>
+</button>
+</div>
+<!-- Account Actions -->
+<div class="pt-2 border-t border-outline-variant/70 space-y-2.5">
+<h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Account Actions</h3>
+<div class="grid grid-cols-2 gap-2.5">
+<button class="h-9 px-3 rounded-xl border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+                  Suspend Uploads
+                </button>
+<button class="h-9 px-3 rounded-xl border border-error/40 text-xs font-medium text-error hover:bg-error-container/40 transition-colors" type="button">
+                  Deactivate User
+                </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Sticky Footer -->
+<div class="p-4 border-t border-outline-variant bg-surface-container-lowest">
+<button class="w-full h-11 rounded-xl bg-primary-container text-on-primary text-sm font-semibold hover:bg-primary transition-colors shadow-sm" id="saveQuotaBtn" type="button">
+            Save Quota &amp; Access
+          </button>
+</div>
+</aside>
+</div>
+</div>
+<script>
+    (function () {
+      const searchInput = document.getElementById('userSearchInput');
+      const eventFilter = document.getElementById('eventFilter');
+      const rolePills = document.querySelectorAll('.role-pill');
+      const userRows = document.querySelectorAll('.user-row');
+      const inspectorDrawer = document.getElementById('inspectorDrawer');
+      const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+      const quotaBtns = document.querySelectorAll('.quota-btn');
+      const saveQuotaBtn = document.getElementById('saveQuotaBtn');
+
+      let activeRole = 'All';
+
+      function filterRows() {
+        const query = searchInput.value.trim().toLowerCase();
+        const selectedEvent = eventFilter.value;
+
+        userRows.forEach(row => {
+          const name = row.dataset.name.toLowerCase();
+          const phone = row.dataset.phone.toLowerCase();
+          const role = row.dataset.role;
+          const events = row.dataset.events;
+          const nearQuota = row.dataset.nearQuota === 'true';
+
+          const matchesSearch = !query || name.includes(query) || phone.includes(query);
+          const matchesEvent = selectedEvent === 'all' || events.includes(selectedEvent);
+          const matchesRole =
+            activeRole === 'All' ||
+            (activeRole === 'Near Quota' ? nearQuota : role === activeRole);
+
+          row.style.display = (matchesSearch && matchesEvent && matchesRole) ? '' : 'none';
+        });
+      }
+
+      searchInput.addEventListener('input', filterRows);
+      eventFilter.addEventListener('change', filterRows);
+
+      rolePills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          activeRole = pill.dataset.role;
+          rolePills.forEach(p => {
+            p.classList.remove('bg-primary-container', 'text-on-primary', 'font-semibold');
+            p.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant', 'font-medium');
+          });
+          pill.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant', 'font-medium');
+          pill.classList.add('bg-primary-container', 'text-on-primary', 'font-semibold');
+          filterRows();
+        });
+      });
+
+      userRows.forEach(row => {
+        row.addEventListener('click', () => {
+          userRows.forEach(r => r.classList.remove('bg-primary-fixed/35', 'hover:bg-primary-fixed/45'));
+          row.classList.add('bg-primary-fixed/35', 'hover:bg-primary-fixed/45');
+
+          const name = row.dataset.name;
+          const phone = row.dataset.phone;
+          const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2);
+
+          document.getElementById('drawerAvatar').textContent = initials;
+          document.getElementById('drawerName').textContent = name;
+          document.getElementById('drawerPhone').textContent = phone;
+          inspectorDrawer.classList.remove('hidden');
+        });
+      });
+
+      closeDrawerBtn.addEventListener('click', () => {
+        inspectorDrawer.classList.add('hidden');
+      });
+
+      quotaBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          quotaBtns.forEach(b => {
+            b.classList.remove('bg-primary-container', 'text-on-primary', 'font-semibold', 'shadow-sm');
+            b.classList.add('text-on-surface-variant', 'font-medium');
+          });
+          btn.classList.remove('text-on-surface-variant', 'font-medium');
+          btn.classList.add('bg-primary-container', 'text-on-primary', 'font-semibold', 'shadow-sm');
+        });
+      });
+
+      saveQuotaBtn.addEventListener('click', () => {
+        const originalText = saveQuotaBtn.textContent;
+        saveQuotaBtn.textContent = 'Saved';
+        setTimeout(() => {
+          saveQuotaBtn.textContent = originalText;
+        }, 1500);
+      });
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Add Guest — Purusharth Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#ffdad5",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#291711",
+            "on-primary-container": "#ffdcd7",
+            "inverse-on-surface": "#f2f1ec",
+            "on-secondary-fixed-variant": "#58413a",
+            "primary": "#70413a",
+            "on-primary-fixed-variant": "#683a34",
+            "on-tertiary": "#ffffff",
+            "on-surface": "#1b1c19",
+            "on-tertiary-fixed": "#410002",
+            "on-background": "#1b1c19",
+            "primary-fixed-dim": "#f8b6ad",
+            "on-primary-fixed": "#34100c",
+            "secondary-fixed-dim": "#e0bfb6",
+            "tertiary": "#8b2d26",
+            "tertiary-fixed-dim": "#ffb4ab",
+            "secondary-container": "#fad8ce",
+            "surface-tint": "#84514a",
+            "surface-dim": "#dbdad5",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed": "#ffdad5",
+            "on-secondary-container": "#765d55",
+            "surface-variant": "#e4e2dd",
+            "on-primary": "#ffffff",
+            "surface-bright": "#fbf9f4",
+            "secondary": "#725951",
+            "surface-container": "#f0eee9",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#524342",
+            "inverse-primary": "#f8b6ad",
+            "surface": "#fbf9f4",
+            "surface-container-highest": "#e4e2dd",
+            "surface-container-low": "#f5f3ee",
+            "outline": "#847371",
+            "error-container": "#ffdad6",
+            "secondary-fixed": "#fddbd1",
+            "on-secondary": "#ffffff",
+            "error": "#ba1a1a",
+            "tertiary-container": "#ab443b",
+            "background": "#fbf9f4",
+            "surface-container-high": "#eae8e3",
+            "primary-container": "#8c5851",
+            "outline-variant": "#d6c2bf",
+            "on-tertiary-container": "#ffdcd7",
+            "on-tertiary-fixed-variant": "#822620",
+            "inverse-surface": "#30312e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-high text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Mobile App Viewport Frame -->
+<div class="max-w-[430px] mx-auto min-h-screen relative overflow-hidden bg-surface shadow-2xl flex flex-col">
+<!-- 1. DIMMED BACKGROUND: Participants Screen -->
+<div aria-hidden="true" class="flex-1 flex flex-col select-none pointer-events-none opacity-85">
+<!-- TopAppBar (Shared Component) -->
+<header class="bg-transparent dark:bg-transparent flex justify-between items-center w-full px-4 py-3">
+<button class="p-2 -ml-2 rounded-full text-primary dark:text-inverse-primary">
+<span class="material-symbols-outlined" data-icon="photo_camera">photo_camera</span>
+</button>
+<span class="font-headline text-xl font-medium text-on-surface dark:text-inverse-on-surface tracking-tight">Purusharth Studio</span>
+<button class="p-2 -mr-2 rounded-full text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="person_add">person_add</span>
+</button>
+</header>
+<!-- Participants Header -->
+<div class="px-5 pt-2 pb-4">
+<p class="font-label text-[11px] uppercase tracking-[0.12em] text-on-surface-variant font-medium mb-1">
+          Vidhi &amp; Raj · Wedding Gallery
+        </p>
+<div class="flex items-baseline justify-between">
+<h1 class="font-headline text-3xl font-medium tracking-tight text-on-surface">
+            Participants <span class="text-on-surface-variant font-normal text-2xl">(49)</span>
+</h1>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="px-5 pb-3">
+<div class="flex items-center gap-2.5 bg-surface-container-lowest border border-outline-variant/60 rounded-xl px-3.5 py-2.5 shadow-sm">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]" data-icon="search">search</span>
+<span class="text-sm text-on-surface-variant/70 font-body">Search guests by name or phone...</span>
+</div>
+</div>
+<!-- Filter Chips -->
+<div class="px-5 pb-4 flex items-center gap-2 overflow-hidden">
+<span class="px-3.5 py-1.5 rounded-full bg-on-surface text-surface text-xs font-medium whitespace-nowrap">All (49)</span>
+<span class="px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant text-xs font-medium whitespace-nowrap">Guest Access (41)</span>
+<span class="px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant text-xs font-medium whitespace-nowrap">Full Access (8)</span>
+</div>
+<!-- Participant Cards List -->
+<div class="px-5 space-y-2.5 flex-1">
+<!-- Card 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-headline text-base font-medium">
+              AM
+            </div>
+<div>
+<p class="text-sm font-semibold text-on-surface">Ananya Mehta</p>
+<p class="text-xs text-on-surface-variant">+91 98250 41209</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-[11px] font-medium">Guest Access</span>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-headline text-base font-medium">
+              KJ
+            </div>
+<div>
+<p class="text-sm font-semibold text-on-surface">Karanvir Jadeja</p>
+<p class="text-xs text-on-surface-variant">+91 99798 11432</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container/70 text-on-secondary-container text-[11px] font-medium">Full Access</span>
+</div>
+<!-- Card 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-headline text-base font-medium">
+              PS
+            </div>
+<div>
+<p class="text-sm font-semibold text-on-surface">Priya Shah</p>
+<p class="text-xs text-on-surface-variant">+91 94262 88910</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-[11px] font-medium">Guest Access</span>
+</div>
+<!-- Card 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-headline text-base font-medium">
+              DD
+            </div>
+<div>
+<p class="text-sm font-semibold text-on-surface">Devansh Desai</p>
+<p class="text-xs text-on-surface-variant">+91 98981 30544</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-[11px] font-medium">Guest Access</span>
+</div>
+</div>
+</div>
+<!-- Translucent Dark-Tinted Backdrop -->
+<div class="absolute inset-0 bg-on-surface/50 backdrop-blur-[2px] z-10"></div>
+<!-- 2. ELEVATED BOTTOM SHEET MODAL -->
+<div class="relative z-20 mt-auto bg-surface-container-lowest rounded-t-2xl shadow-[0_-12px_40px_rgba(27,28,25,0.18)] border-t border-outline-variant/40 px-5 pt-3 pb-7 flex flex-col">
+<!-- Top Center Drag Handle -->
+<div class="w-10 h-1 rounded-full bg-outline-variant/70 mx-auto mb-4"></div>
+<!-- Modal Header -->
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline text-2xl font-medium tracking-tight text-on-surface">Add Guest</h2>
+<button aria-label="Close modal" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="close">close</span>
+</button>
+</div>
+<!-- Input Tabs: Segmented Control -->
+<div class="grid grid-cols-2 p-1 bg-surface-container-low rounded-xl mb-5 border border-outline-variant/40" role="tablist">
+<button aria-selected="true" class="py-2 px-3 rounded-lg text-xs font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all duration-200" id="tab-phone" role="tab" type="button">
+          Phone Number
+        </button>
+<button aria-selected="false" class="py-2 px-3 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all duration-200" id="tab-contacts" role="tab" type="button">
+          From Contacts
+        </button>
+</div>
+<!-- Form Fields -->
+<form class="space-y-4" onsubmit="event.preventDefault();">
+<!-- Guest Name -->
+<div>
+<label class="block font-label text-[11px] uppercase tracking-[0.12em] text-on-surface-variant font-semibold mb-1.5" for="guest-name">
+            Guest Name
+          </label>
+<input class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" id="guest-name" placeholder="e.g. Rohan Patel" type="text"/>
+</div>
+<!-- Mobile Number Row -->
+<div>
+<label class="block font-label text-[11px] uppercase tracking-[0.12em] text-on-surface-variant font-semibold mb-1.5" for="mobile-number">
+            Mobile Number
+          </label>
+<div class="flex items-center gap-2">
+<!-- Country Selector (+91 with India Flag) -->
+<button class="flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2.5 text-sm font-medium text-on-surface shrink-0 hover:bg-surface-container transition-colors" type="button">
+<span aria-hidden="true" class="text-base leading-none">🇮🇳</span>
+<span>+91</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</button>
+<!-- Phone Input -->
+<input class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" id="mobile-number" inputmode="numeric" placeholder="98250 00000" type="tel"/>
+</div>
+</div>
+<!-- Access Level Selector -->
+<div>
+<span class="block font-label text-[11px] uppercase tracking-[0.12em] text-on-surface-variant font-semibold mb-2">
+            Access Level
+          </span>
+<div class="grid grid-cols-2 gap-2.5">
+<!-- Card 1: Guest Access (Selected) -->
+<button class="text-left rounded-xl border-2 border-primary-container bg-primary-fixed/25 p-3 relative transition-all duration-200 active:scale-[0.98]" id="card-guest" type="button">
+<div class="flex items-center justify-between mb-1">
+<span class="text-xs font-semibold text-on-surface">Guest Access</span>
+<span class="material-symbols-outlined text-[18px] text-primary" data-icon="check_circle" data-weight="fill" id="check-guest" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<p class="text-[11px] text-on-surface-variant leading-snug">AI selfie + highlights</p>
+</button>
+<!-- Card 2: Full Access (Unselected) -->
+<button class="text-left rounded-xl border border-outline-variant bg-surface-container-lowest p-3 relative transition-all duration-200 hover:bg-surface-container-low active:scale-[0.98]" id="card-full" type="button">
+<div class="flex items-center justify-between mb-1">
+<span class="text-xs font-semibold text-on-surface">Full Access</span>
+<span class="px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container text-[9px] font-semibold uppercase tracking-wider">Host</span>
+</div>
+<p class="text-[11px] text-on-surface-variant leading-snug">All folders</p>
+</button>
+</div>
+</div>
+<!-- Toggle Row -->
+<div class="flex items-center justify-between py-1">
+<span class="text-xs font-medium text-on-surface">Send WhatsApp / SMS invite immediately</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="invite-toggle" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out translate-x-5" id="invite-toggle-knob"></span>
+</button>
+</div>
+<!-- Alternative Quick Link Row -->
+<div class="pt-1">
+<div class="relative flex items-center justify-center mb-3">
+<div class="w-full border-t border-outline-variant/60"></div>
+<span class="bg-surface-container-lowest px-3 text-[11px] font-medium text-on-surface-variant uppercase tracking-wider">or</span>
+</div>
+<button class="w-full min-h-[44px] rounded-xl border border-outline-variant bg-transparent px-4 py-2.5 text-xs font-semibold text-on-surface flex items-center justify-center gap-2 hover:bg-surface-container-low active:scale-[0.99] transition-all duration-200" id="share-code-btn" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary" data-icon="share">share</span>
+<span id="share-code-text">Share Event Code OXSUB0</span>
+</button>
+</div>
+<!-- Primary Full-Width CTA -->
+<div class="pt-1">
+<button class="w-full min-h-[48px] rounded-xl bg-primary-container hover:bg-primary text-on-primary font-semibold text-sm tracking-wide shadow-sm active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2" type="submit">
+<span>Add &amp; Send Invite</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</form>
+</div>
+</div>
+<script>
+    // Segmented Tabs
+    const tabPhone = document.getElementById('tab-phone');
+    const tabContacts = document.getElementById('tab-contacts');
+
+    function setTab(activeTab, inactiveTab) {
+      activeTab.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-semibold');
+      activeTab.classList.remove('text-on-surface-variant', 'font-medium');
+      activeTab.setAttribute('aria-selected', 'true');
+
+      inactiveTab.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-semibold');
+      inactiveTab.classList.add('text-on-surface-variant', 'font-medium');
+      inactiveTab.setAttribute('aria-selected', 'false');
+    }
+
+    tabPhone.addEventListener('click', () => setTab(tabPhone, tabContacts));
+    tabContacts.addEventListener('click', () => setTab(tabContacts, tabPhone));
+
+    // Access Level Cards
+    const cardGuest = document.getElementById('card-guest');
+    const cardFull = document.getElementById('card-full');
+    const checkGuest = document.getElementById('check-guest');
+
+    cardGuest.addEventListener('click', () => {
+      cardGuest.classList.add('border-2', 'border-primary-container', 'bg-primary-fixed/25');
+      cardGuest.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+      checkGuest.classList.remove('hidden');
+
+      cardFull.classList.remove('border-2', 'border-primary-container', 'bg-primary-fixed/25');
+      cardFull.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+    });
+
+    cardFull.addEventListener('click', () => {
+      cardFull.classList.add('border-2', 'border-primary-container', 'bg-primary-fixed/25');
+      cardFull.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+      checkGuest.classList.add('hidden');
+
+      cardGuest.classList.remove('border-2', 'border-primary-container', 'bg-primary-fixed/25');
+      cardGuest.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+    });
+
+    // Toggle Switch
+    const inviteToggle = document.getElementById('invite-toggle');
+    const inviteKnob = document.getElementById('invite-toggle-knob');
+    let isToggleOn = true;
+
+    inviteToggle.addEventListener('click', () => {
+      isToggleOn = !isToggleOn;
+      inviteToggle.setAttribute('aria-checked', String(isToggleOn));
+      if (isToggleOn) {
+        inviteToggle.classList.add('bg-primary-container');
+        inviteToggle.classList.remove('bg-outline-variant');
+        inviteKnob.classList.add('translate-x-5');
+        inviteKnob.classList.remove('translate-x-0');
+      } else {
+        inviteToggle.classList.remove('bg-primary-container');
+        inviteToggle.classList.add('bg-outline-variant');
+        inviteKnob.classList.remove('translate-x-5');
+        inviteKnob.classList.add('translate-x-0');
+      }
+    });
+
+    // Share Event Code feedback
+    const shareBtn = document.getElementById('share-code-btn');
+    const shareText = document.getElementById('share-code-text');
+    shareBtn.addEventListener('click', () => {
+      const original = 'Share Event Code OXSUB0';
+      shareText.textContent = 'Event Code OXSUB0 Copied';
+      setTimeout(() => {
+        shareText.textContent = original;
+      }, 1800);
+    });
+  </script>
+</body></html>

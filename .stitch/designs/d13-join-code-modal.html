@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Join an Event â€” Purusharth Studio</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-low": "#f5f3ee",
+            "surface-container-highest": "#e4e2dd",
+            "secondary": "#725951",
+            "secondary-fixed-dim": "#e0bfb6",
+            "surface-container": "#f0eee9",
+            "tertiary-fixed": "#ffdad5",
+            "on-background": "#1b1c19",
+            "outline": "#847371",
+            "surface-dim": "#dbdad5",
+            "on-tertiary-container": "#ffdcd7",
+            "on-error-container": "#93000a",
+            "tertiary": "#8b2d26",
+            "on-error": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#ab443b",
+            "on-surface": "#1b1c19",
+            "primary-fixed": "#ffdad5",
+            "on-secondary-container": "#765d55",
+            "on-secondary-fixed-variant": "#58413a",
+            "primary": "#70413a",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#410002",
+            "surface-bright": "#fbf9f4",
+            "on-tertiary-fixed-variant": "#822620",
+            "surface-container-high": "#eae8e3",
+            "outline-variant": "#d6c2bf",
+            "on-primary-fixed": "#34100c",
+            "on-primary-fixed-variant": "#683a34",
+            "primary-container": "#8c5851",
+            "secondary-container": "#fad8ce",
+            "surface-tint": "#84514a",
+            "on-surface-variant": "#524342",
+            "tertiary-fixed-dim": "#ffb4ab",
+            "on-primary-container": "#ffdcd7",
+            "inverse-on-surface": "#f2f1ec",
+            "on-secondary-fixed": "#291711",
+            "inverse-primary": "#f8b6ad",
+            "surface-variant": "#e4e2dd",
+            "on-secondary": "#ffffff",
+            "secondary-fixed": "#fddbd1",
+            "primary-fixed-dim": "#f8b6ad",
+            "surface": "#fbf9f4",
+            "inverse-surface": "#30312e",
+            "error-container": "#ffdad6",
+            "error": "#ba1a1a",
+            "background": "#fbf9f4",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Bodoni Moda"
+            ],
+            "display": [
+              "Bodoni Moda"
+            ],
+            "body": [
+              "Plus Jakarta Sans"
+            ],
+            "label": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased min-h-screen relative overflow-hidden">
+<!-- Softly Blurred Desktop Events Dashboard Backdrop -->
+<div aria-hidden="true" class="min-h-screen flex flex-col blur-[6px] scale-[1.01] pointer-events-none select-none transition-all duration-300">
+<!-- TopNavBar -->
+<header class="bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline w-full">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 lg:px-8 h-16">
+<div class="flex items-center gap-10">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-sm tracking-tight">
+              PS
+            </div>
+<span class="font-headline text-xl font-medium tracking-tight text-on-surface dark:text-inverse-on-surface">Purusharth Studio</span>
+</div>
+<nav class="hidden md:flex items-center gap-8 text-sm">
+<a class="text-primary dark:text-inverse-primary font-semibold border-b-2 border-primary dark:border-inverse-primary pb-1" href="#">Events</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1" href="#">Favourites</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<button class="p-2 rounded-full text-on-surface-variant" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="notifications">notifications</span>
+</button>
+<img alt="Maitri Pancholi profile avatar" class="w-9 h-9 rounded-full object-cover border border-outline-variant" data-alt="Warm editorial portrait of Maitri Pancholi, a young Indian woman smiling softly in natural daylight wearing an ivory linen kurta, framed against a soft warm archival cream background with subtle terracotta and rosewood tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDEyJknRSDRS2jRIJOdFfMktY4rOhkrcmh6M7tT2MYCsRBo9DdPlvR3QauBR2-h4g1etjSsUneSsql_SxjvzWuKnCH0clB_osIH4qtYwC_97oeiN2hhRvBR4QU6Pzuzz2Q1j75NY8Hdzi2dr1hIpj1kUYn1qM2gw9ymWUYjAsYQZCmDFTRGvk6BGSvHUVOp3Zqe66y7CekDfddp-xdqKnaVJsYH17Y_co0qqFQPACEbWyzv8ydud_dcoQO9i3T6w"/>
+</div>
+</div>
+</header>
+<!-- Dashboard Main Content -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-6 lg:px-8 py-10">
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+<div>
+<p class="text-xs font-semibold tracking-[0.12em] uppercase text-secondary mb-2">Archival Galleries</p>
+<h1 class="font-headline text-4xl font-medium tracking-tight text-on-surface">Your Events</h1>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-5 py-2.5 rounded-xl bg-primary-container text-on-primary text-sm font-medium flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+<span>Join with Code</span>
+</button>
+</div>
+</div>
+<!-- Events Bento/Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-7">
+<!-- Card 1: Vidhi & Raj -->
+<article class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden shadow-sm">
+<div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+<img class="w-full h-full object-cover" data-alt="Editorial luxury Indian wedding photograph of Vidhi and Raj walking hand in hand under a floral mandap at golden hour, dressed in warm ivory and rosewood terracotta wedding attire, captured in soft natural film light with archival warm ivory and dusty clay tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCpgh2DqE1GuiL9f67gEMiO0TFvyieZ8jVIgaalJoXs2u31PIlXMuOB9rx4M1k-WwOGPB9Y5QNLBUBhHzPCaW9aHZPmK2C3I7NGWKcphDLYEsBBXGda3kf83kWUnpIDQdnupcXoWbxnKAu87U5UOhaGM6753KQR3kBrjaVIgA_0uT37fgautVwdu9CqzaHkLyMvV8xP7fcA1xbNT2TNbIMsX8YcowY1-2ZVMtwyCM5ktLfT4bSs0cU8JoOpkAraQw"/>
+</div>
+<div class="p-5">
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<span class="text-[11px] font-semibold tracking-[0.12em] uppercase text-primary">Wedding</span>
+<span class="text-xs text-on-surface-variant">108 Photos</span>
+</div>
+<h2 class="font-headline text-2xl font-medium tracking-tight text-on-surface mb-1">Vidhi &amp; Raj</h2>
+<p class="text-sm text-on-surface-variant">10 Dec 2025 Â· Rajkot</p>
+</div>
+</article>
+<!-- Card 2: Parth & Prashansha -->
+<article class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden shadow-sm">
+<div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+<img class="w-full h-full object-cover" data-alt="Romantic editorial engagement portrait of Parth and Prashansha in a heritage courtyard with sandstone arches, warm afternoon sunlight casting soft shadows, styled in muted champagne and dusty rose tones with timeless film grain aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0OxXjc0KcG6oxjLe7CCljomfKTfdeDTa5sPekhX0YBzjkhxU59tIPPDBzcLPiAh9WAfK9sPjMg9F1PIRF15R-pcwCtRVVDEqFvZTm095fI89MC4B-LAHxE88O3gp2X0k4zzeJxJJ6LFXSE7MQ7nHvxYyl-rW2t1Ap9bPutfw_PBAMVa1Nd_jWV2pUXu1QkJWT5fTb8zOczmVPsdsZMWuYKcWn6H6vH7hKh_G86Ac-IW0xBpRRlhXSyWfAZr8hiw"/>
+</div>
+<div class="p-5">
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<span class="text-[11px] font-semibold tracking-[0.12em] uppercase text-primary">Engagement</span>
+<span class="text-xs text-on-surface-variant">246 Photos</span>
+</div>
+<h2 class="font-headline text-2xl font-medium tracking-tight text-on-surface mb-1">Parth &amp; Prashansha</h2>
+<p class="text-sm text-on-surface-variant">24 Nov 2025 Â· Udaipur</p>
+</div>
+</article>
+<!-- Card 3: Kanku Pagla â€” Patel Family -->
+<article class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden shadow-sm">
+<div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+<img class="w-full h-full object-cover" data-alt="Intimate traditional Gujarati Kanku Pagla ceremony photograph showing delicate vermilion footprints on a white cotton cloth surrounded by marigold petals and brass lamps, warm morning light, editorial luxury documentary style with ivory and oxblood accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjninbrYUfD4fXTUtZAfL3LDBYxe95v6o5f5IarGJEGyuXXP3ofb2Mxt2gb4EQiBhw-kSS_X-vffNajpNIzPld3_T53_laOQOpujFRfexp3QizFjwJBecT8dITgQAdTqbtrn8XvBVm2aUt7S4zVxYro1XwKf8wPhrnJEO7xHEGDRUsdJ_yR69WQp8UeXSLVPJvBEQ7_QfiWjnDuGmWlKo8PMCPj141mAOmIaixO4SmwWgC8DgDFyNJ34_nM1OL7A"/>
+</div>
+<div class="p-5">
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<span class="text-[11px] font-semibold tracking-[0.12em] uppercase text-primary">Kanku Pagla</span>
+<span class="text-xs text-on-surface-variant">64 Photos</span>
+</div>
+<h2 class="font-headline text-2xl font-medium tracking-tight text-on-surface mb-1">Kanku Pagla â€” Patel Family</h2>
+<p class="text-sm text-on-surface-variant">02 Nov 2025 Â· Rajkot</p>
+</div>
+</article>
+</div>
+</main>
+<!-- Footer -->
+<footer class="bg-surface dark:bg-inverse-surface border-t border-outline-variant dark:border-outline w-full mt-auto">
+<div class="flex flex-col sm:flex-row justify-between items-center w-full max-w-7xl mx-auto px-6 lg:px-8 py-6 gap-4">
+<p class="text-sm text-on-surface-variant">Purusharth Studio Â· Since 1995 Â· Rajkot</p>
+<div class="flex items-center gap-6 text-sm text-on-surface-variant">
+<a href="#">Contact</a>
+<a href="#">Privacy Policy</a>
+<a href="#">Terms of Use</a>
+</div>
+</div>
+</footer>
+</div>
+<!-- Subtle Dark/Warm Scrim -->
+<div class="fixed inset-0 bg-on-surface/35 backdrop-blur-[2px] z-40 flex items-center justify-center p-4 sm:p-6">
+<!-- Centered Modal Dialog Card -->
+<div aria-labelledby="join-event-title" aria-modal="true" class="relative w-full max-w-[480px] bg-surface-container-lowest rounded-2xl border border-outline-variant shadow-2xl p-6 sm:p-8 z-50" role="dialog">
+<!-- Header -->
+<div class="flex items-start justify-between gap-4 mb-2">
+<h2 class="font-headline text-3xl font-medium tracking-tight text-on-surface" id="join-event-title">
+          Join an Event
+        </h2>
+<button aria-label="Close modal" class="w-9 h-9 -mr-1.5 -mt-1 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-200 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="close">close</span>
+</button>
+</div>
+<!-- Subtext -->
+<p class="text-sm text-on-surface-variant leading-relaxed mb-6">
+        Enter the 6-character Event Code shared by the couple or Purusharth Studio.
+      </p>
+<!-- Event Code Input -->
+<div class="mb-5">
+<label class="block text-[11px] font-semibold tracking-[0.12em] uppercase text-on-surface-variant mb-2" for="event-code-input">
+          EVENT CODE
+        </label>
+<div class="relative flex items-center bg-surface-container-low border border-outline-variant rounded-xl px-4 py-3 focus-within:border-primary-container focus-within:ring-2 focus-within:ring-primary-container/15 transition-all">
+<input aria-label="6-character Event Code" class="w-full bg-transparent border-0 p-0 font-mono text-2xl font-semibold tracking-[0.28em] text-on-surface focus:ring-0 uppercase placeholder:text-outline" id="event-code-input" maxlength="6" type="text" value="OXSUB0"/>
+<button class="shrink-0 ml-3 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-primary hover:bg-surface-container hover:text-on-surface transition-colors duration-200 active:scale-95" id="paste-code-btn" type="button">
+            Paste
+          </button>
+</div>
+</div>
+<!-- Live Detected Event Preview Card -->
+<div class="mb-7 rounded-xl bg-surface-container-low/80 border border-outline-variant p-3.5 flex items-center justify-between gap-3.5">
+<div class="flex items-center gap-3.5 min-w-0">
+<img alt="Vidhi &amp; Raj wedding thumbnail" class="w-14 h-14 rounded-lg object-cover shrink-0 border border-outline-variant" data-alt="Editorial luxury Indian wedding thumbnail of Vidhi and Raj smiling together during their golden hour ceremony, dressed in warm ivory and rosewood terracotta attire, soft natural film lighting matching Purusharth Studio archival aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDnB2sOglXhaIzr9EpUgdcPVXzRUnlvUA2CBfW1tk_NCFegum5UE3jbFEiyIeRO_iulkJZAvmz7KcMNLTWbSGzK90HcHeBfXAZGDm1O88HQLrGf8rJqrDmPZS6IF6NynG5Gn04B6V77xREKr7dlXMcI8SZ62YDwkaAGNa8PoMAB_jiJfoHQWfFihTWoeXFh-VjQXbiXvY2xOfw3JEA2Q9RqffZKV6ktPeI8uH_mKgSXAsjIgDap0DtUTvDSJtLuZA"/>
+<div class="min-w-0">
+<h3 class="font-headline text-lg font-medium tracking-tight text-on-surface truncate">
+              Vidhi &amp; Raj
+            </h3>
+<p class="text-xs text-on-surface-variant mt-0.5 truncate">
+              10 Dec 2025 Â· 108 Photos
+            </p>
+</div>
+</div>
+<span class="shrink-0 inline-flex items-center px-3 py-1 rounded-full bg-secondary-container text-on-secondary-fixed-variant text-xs font-medium">
+          Guest Access
+        </span>
+</div>
+<!-- Action Row -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<button class="min-h-[44px] px-4 py-2.5 rounded-xl bg-transparent border border-outline-variant text-on-surface text-sm font-medium flex items-center justify-center gap-2 hover:bg-surface-container-low transition-colors duration-200 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="qr_code_scanner">qr_code_scanner</span>
+<span>Scan QR Code</span>
+</button>
+<button class="min-h-[44px] px-4 py-2.5 rounded-xl bg-primary-container text-on-primary text-sm font-medium flex items-center justify-center gap-2 hover:bg-primary transition-colors duration-200 active:scale-[0.98] shadow-sm" type="button">
+<span>Join Event</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+    (function () {
+      const input = document.getElementById('event-code-input');
+      const pasteBtn = document.getElementById('paste-code-btn');
+
+      if (input) {
+        input.addEventListener('input', function () {
+          this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        });
+      }
+
+      if (pasteBtn && input) {
+        pasteBtn.addEventListener('click', async function () {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              input.value = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+            }
+          } catch (e) {
+            input.focus();
+          }
+        });
+      }
+    })();
+  </script>
+</body></html>
