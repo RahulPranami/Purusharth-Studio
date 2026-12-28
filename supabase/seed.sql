@@ -17,7 +17,7 @@ insert into public.profiles (id, full_name, email, studio_role, staff_auto_appro
 values
   ('user_seed_owner_dhaval', 'Dhaval Kakadiya', 'dhaval@purusharth.studio', 'owner_admin', true, 'quiet-luxury'),
   ('user_seed_staff_rohan', 'Rohan Mehta', 'rohan@purusharth.studio', 'staff', true, 'quiet-luxury'),
-  ('user_seed_client_maitri', 'Maitri Pancholi', 'maitri@example.com', null, false, 'quiet-luxury'),
+  ('user_seed_client_aanya', 'Aanya Shah', 'aanya@example.com', null, false, 'quiet-luxury'),
   ('user_seed_client_haresh', 'Haresh Patel', 'haresh@example.com', null, false, 'romantic-warm'),
   ('user_seed_client_jisha', 'Jisha Shah', 'jisha@example.com', null, false, 'modern-studio')
 on conflict (id) do nothing;
@@ -45,9 +45,9 @@ on conflict (event_id, name) do nothing;
 insert into public.event_members (event_id, user_id, role)
 values
   ('11111111-1111-4111-8111-111111111111', 'user_seed_staff_rohan', 'staff'),
-  ('11111111-1111-4111-8111-111111111111', 'user_seed_client_maitri', 'admin'),
+  ('11111111-1111-4111-8111-111111111111', 'user_seed_client_aanya', 'admin'),
   ('11111111-1111-4111-8111-111111111111', 'user_seed_client_haresh', 'full'),
   ('11111111-1111-4111-8111-111111111111', 'user_seed_client_jisha', 'guest'),
   ('22222222-2222-4222-8222-222222222222', 'user_seed_staff_rohan', 'staff'),
-  ('22222222-2222-4222-8222-222222222222', 'user_seed_client_maitri', 'full')
+  ('22222222-2222-4222-8222-222222222222', 'user_seed_client_aanya', 'full')
 on conflict (event_id, user_id) do nothing;
