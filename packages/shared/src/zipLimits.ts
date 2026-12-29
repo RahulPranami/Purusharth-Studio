@@ -39,7 +39,7 @@ export function validateZipSelection(
       code: "EMPTY_SELECTION",
       photoCount,
       totalBytes: 0,
-      reason: "Select at least 1 photo to download as a ZIP.",
+      reason: "Select at least one photo to download as a ZIP.",
     };
   }
 

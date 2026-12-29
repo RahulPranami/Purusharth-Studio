@@ -54,6 +54,7 @@ export type WebPhoto = {
   rejectionReason?: string;
   uploadedBy: string;
   countsTowardUserQuota: boolean;
+  sizeBytes?: number;
   sizeMb: number;
 };
 
@@ -890,7 +891,8 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           moderationStatus: auto ? "approved" : "pending",
           uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
           countsTowardUserQuota: !auto,
-          sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)) || 0.4,
+          sizeBytes: file.size,
+          sizeMb: Number((file.size / 1_000_000).toFixed(2)) || 0.4,
         };
         setPhotos((prev) => {
           const next = [created, ...prev];

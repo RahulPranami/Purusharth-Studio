@@ -142,4 +142,208 @@ describe("Slice 3 Web bulk ZIP download & quality selection", () => {
       buildPhotosZip(samplePhotos, { archiveName: "Fail", quality: "original", fetcher: allFailFetch })
     ).rejects.toThrow("Unable to fetch selected photos");
   });
+
+  it("enforces 50-photo and 500,000,000-byte limits and rejects invalid sizes before fetching", async () => {
+    let fetchCalls = 0;
+    const countingFetch = (async () => {
+      fetchCalls += 1;
+      return new Response(new Uint8Array([1, 2]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      });
+    }) as unknown as typeof fetch;
+
+    // Allowed: 50 photos within 500,000,000 bytes
+    const allowed50 = Array.from({ length: 50 }, (_, idx) => ({
+      id: `p-${idx}`,
+      url: `https://cdn.example.com/${idx}.jpg`,
+      caption: `Photo ${idx}`,
+      sizeBytes: 1_000_000,
+    }));
+    const allowedResult = await buildPhotosZip(allowed50, {
+      archiveName: "Allowed 50",
+      quality: "original",
+      fetcher: countingFetch,
+    });
+    expect(allowedResult.includedCount).toBe(50);
+    expect(fetchCalls).toBe(50);
+
+    // Oversized by count: 51 photos rejected before any fetch
+    fetchCalls = 0;
+    const tooMany = [...allowed50, { id: "p-51", url: "https://cdn.example.com/51.jpg", caption: "51", sizeBytes: 100 }];
+    await expect(
+      buildPhotosZip(tooMany, { archiveName: "Too Many", quality: "original", fetcher: countingFetch })
+    ).rejects.toThrow("up to 50 photos");
+    expect(fetchCalls).toBe(0);
+
+    // Oversized by bytes: > 500,000,000 bytes via sizeBytes or sizeMb rejected before any fetch
+    await expect(
+      buildPhotosZip(
+        [{ id: "big-bytes", url: "https://cdn.example.com/big.jpg", caption: "Big", sizeBytes: 500_000_001 }],
+        { archiveName: "Too Big", quality: "original", fetcher: countingFetch }
+      )
+    ).rejects.toThrow("500 MB (500,000,000 bytes)");
+    await expect(
+      buildPhotosZip(
+        [{ id: "big-mb", url: "https://cdn.example.com/big-mb.jpg", caption: "Big MB", sizeMb: 500.1 }],
+        { archiveName: "Too Big MB", quality: "original", fetcher: countingFetch }
+      )
+    ).rejects.toThrow("500 MB (500,000,000 bytes)");
+    expect(fetchCalls).toBe(0);
+
+    // Invalid size rejected before any fetch
+    await expect(
+      buildPhotosZip(
+        [{ id: "bad", url: "https://cdn.example.com/bad.jpg", caption: "Bad", sizeBytes: -5 }],
+        { archiveName: "Invalid", quality: "original", fetcher: countingFetch }
+      )
+    ).rejects.toThrow("invalid byte size");
+    expect(fetchCalls).toBe(0);
+  });
+
+  it("verifies actual downloaded bytes for missing or underestimated sizes and aborts oversized streams", async () => {
+    // Missing size metadata: 2 photos with 250,000,000 Content-Length each -> exact 500,000,000 allowed?
+    // Test missing sizes with actual streamed chunks totaling <= 500,000,000 (allowed)
+    const missingSizePhotos = [
+      { id: "m1", url: "https://cdn.example.com/m1.jpg", caption: "Missing 1" },
+      { id: "m2", url: "https://cdn.example.com/m2.jpg", caption: "Missing 2" },
+    ];
+    const okMissingFetch = (async () =>
+      new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      })) as unknown as typeof fetch;
+    const okMissingResult = await buildPhotosZip(missingSizePhotos, {
+      archiveName: "Missing Sizes OK",
+      quality: "original",
+      fetcher: okMissingFetch,
+    });
+    expect(okMissingResult.includedCount).toBe(2);
+
+    // Oversized Content-Length header on missing-size photo stops without reading body
+    let bodyReadAttempted = false;
+    let headerStreamCancelled = false;
+    const oversizedHeaderFetch = (async () => {
+      const stream = new ReadableStream(
+        {
+          pull() {
+            bodyReadAttempted = true;
+          },
+          cancel() {
+            headerStreamCancelled = true;
+          },
+        },
+        { highWaterMark: 0 }
+      );
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "content-type": "image/jpeg",
+          "content-length": "500000001",
+        },
+      });
+    }) as unknown as typeof fetch;
+    await expect(
+      buildPhotosZip([missingSizePhotos[0]], {
+        archiveName: "Oversized Header",
+        quality: "original",
+        fetcher: oversizedHeaderFetch,
+      })
+    ).rejects.toThrow("500 MB (500,000,000 bytes)");
+    expect(bodyReadAttempted).toBe(false);
+    expect(headerStreamCancelled).toBe(true);
+
+    // Underestimated metadata (claims 100 bytes) + streamed chunks exceeding 500,000,000 bytes
+    // stops reading mid-stream once cap is crossed without pulling remaining chunks.
+    let pulledChunks = 0;
+    let streamCancelled = false;
+    const chunk200MB = new Uint8Array(200_000_000);
+    const underestimatedStreamFetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      let count = 0;
+      const stream = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            if (init?.signal?.aborted) {
+              controller.close();
+              return;
+            }
+            count += 1;
+            pulledChunks += 1;
+            if (count <= 4) {
+              controller.enqueue(chunk200MB);
+            } else {
+              controller.close();
+            }
+          },
+          cancel() {
+            streamCancelled = true;
+          },
+        },
+        { highWaterMark: 0 }
+      );
+      return new Response(stream, {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      });
+    }) as unknown as typeof fetch;
+
+    await expect(
+      buildPhotosZip(
+        [
+          {
+            id: "under",
+            url: "https://cdn.example.com/under.jpg",
+            caption: "Underestimated",
+            sizeBytes: 100,
+          },
+        ],
+        {
+          archiveName: "Underestimated Stream",
+          quality: "original",
+          fetcher: underestimatedStreamFetch,
+        }
+      )
+    ).rejects.toThrow("500 MB (500,000,000 bytes)");
+    expect(pulledChunks).toBe(3); // 3 * 200MB = 600MB > 500MB; 4th chunk never pulled
+    expect(streamCancelled).toBe(true);
+  });
+
+  it("skips a photo whose stream fails midway and includes remaining successful photos", async () => {
+    let callCount = 0;
+    const midStreamFailFetch = (async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        let step = 0;
+        const failingStream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            step += 1;
+            if (step === 1) {
+              controller.enqueue(new Uint8Array([1, 2, 3]));
+            } else {
+              controller.error(new Error("Network stream reset"));
+            }
+          },
+        });
+        return new Response(failingStream, {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      return new Response(new Uint8Array([4, 5, 6]), {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      });
+    }) as unknown as typeof fetch;
+
+    const result = await buildPhotosZip(samplePhotos, {
+      archiveName: "Midstream Recovery",
+      quality: "original",
+      fetcher: midStreamFailFetch,
+    });
+
+    expect(result.includedCount).toBe(1);
+    expect(result.failedCount).toBe(1);
+    const zip = await JSZip.loadAsync(await result.blob.arrayBuffer());
+    expect(Object.keys(zip.files)).toEqual(["002-golden-veil.png"]);
+  });
 });
