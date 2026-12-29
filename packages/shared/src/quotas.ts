@@ -65,6 +65,32 @@ export type StorageSummaryPhotoInput = Pick<
   originalLocation?: "r2_pending" | "nas_synced" | "purged";
 };
 
+export type LegacySizedPhotoInput = Pick<
+  StudioPhoto,
+  "countsTowardUserQuota" | "moderationStatus"
+> & {
+  sizeBytes?: number;
+  sizeMb?: number;
+  originalLocation?: "r2_pending" | "nas_synced" | "purged";
+};
+
+/**
+ * Resolves photo byte size for quota and storage summaries.
+ * Prefers exact `sizeBytes` (e.g. `File.size`), falling back to decimal
+ * `Math.round(sizeMb * 1_000_000)` for legacy prototype records that lack `sizeBytes`.
+ */
+export function resolvePhotoQuotaBytes(
+  photo: Pick<LegacySizedPhotoInput, "sizeBytes" | "sizeMb">
+): number {
+  if (typeof photo.sizeBytes === "number" && Number.isFinite(photo.sizeBytes) && photo.sizeBytes >= 0) {
+    return Math.round(photo.sizeBytes);
+  }
+  if (typeof photo.sizeMb === "number" && Number.isFinite(photo.sizeMb) && photo.sizeMb >= 0) {
+    return Math.round(photo.sizeMb * 1_000_000);
+  }
+  return 0;
+}
+
 /**
  * Separates personal user uploads (`countsTowardUserQuota = true`)
  * from studio delivery storage (`countsTowardUserQuota = false`).
@@ -104,4 +130,21 @@ export function summarizeStudioStorage(
     studioDeliveryCount,
     quarantinedBytes,
   };
+}
+
+/**
+ * Convenience wrapper for prototype UI photo lists that may contain either exact
+ * `sizeBytes` or legacy `sizeMb` values.
+ */
+export function summarizePhotosStorageWithFallback(
+  photos: readonly LegacySizedPhotoInput[]
+): StudioStorageSummary {
+  return summarizeStudioStorage(
+    photos.map((photo) => ({
+      countsTowardUserQuota: photo.countsTowardUserQuota,
+      moderationStatus: photo.moderationStatus,
+      sizeBytes: resolvePhotoQuotaBytes(photo),
+      originalLocation: photo.originalLocation,
+    }))
+  );
 }

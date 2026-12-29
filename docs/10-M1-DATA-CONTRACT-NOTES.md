@@ -39,8 +39,9 @@ Existing applied migrations (`20261228000001_initial_schema.sql`, `2026122800000
 2. **Add `events.is_public` & `events.cover_url`:** Replace `event_access_mode` portfolio filtering with `events.is_public` (`boolean`).
 3. **Single Studio-Wide Staff Auto-Approval:** Use `studio_policies.auto_approve_staff` as the single source of truth, deprecating per-user `profiles.staff_auto_approve` and legacy `default_full_quota_bytes` / `require_full_approval`.
 4. **Private Face Labels:** Scope `event_face_labels` strictly to `owner_user_id` (private per user initially).
-5. **Quarantine & Quota Accounting:** `StudioStorageSummary` counts `counts_toward_user_quota = true` (`pending` + `approved`) toward personal upload usage (`photos.file_size_bytes`) and `counts_toward_user_quota = false` (`approved`) toward studio delivery storage.
-6. **ZIP Download Guardrail:** Client-side Web ZIP bulk downloads enforce `50` photos or `500 MB`, whichever comes first, and cover approved photos available to the requesting guest.
+5. **Quarantine & Quota Accounting:** `StudioStorageSummary` counts `counts_toward_user_quota = true` (`pending` + `approved`) toward personal upload usage (`photos.file_size_bytes`) and `counts_toward_user_quota = false` (`approved`) toward studio delivery storage, excluding `original_location = 'purged'`.
+   - **Legacy `sizeMb` Conversion Assumption:** Prototype UI records that pre-date `sizeBytes` store `sizeMb` only. `resolvePhotoQuotaBytes` prefers exact `sizeBytes` (including `File.size` on new uploads) and falls back to decimal `Math.round(sizeMb * 1_000_000)` so quota math stays consistent with the `500 MB = 500,000,000 bytes` ZIP cap.
+6. **ZIP Download Guardrail:** Client-side Web ZIP bulk downloads enforce `50` photos or `500,000,000` bytes, whichever comes first, and cover approved photos available to the requesting guest.
 
 ---
 

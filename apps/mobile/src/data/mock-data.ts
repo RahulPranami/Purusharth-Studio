@@ -1,4 +1,4 @@
-import type { Role } from '@purusharth/shared';
+import type { OriginalLocation, RawDbPhotoRow, Role } from '@purusharth/shared';
 
 export type DemoRole = 'owner' | 'staff' | 'client';
 export type EventAccessRole = Role | 'Guest Access' | 'Full Access' | 'Event Admin';
@@ -24,7 +24,15 @@ export type EventPhoto = {
   rejectionReason?: string;
   uploadedBy: string;
   countsTowardUserQuota: boolean;
+  sizeBytes?: number;
   sizeMb: number;
+  originalLocation?: OriginalLocation;
+  storageKeyThumb?: string | null;
+  aiStatus?: RawDbPhotoRow['ai_status'];
+  simulatedJobsCount?: number;
+  purgeAfter?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
 };
 
 export type StudioEvent = {

@@ -1,7 +1,11 @@
 "use client";
 
 import { SignInButton, useAuth } from "@clerk/nextjs";
-import { rejectPhotoSchema, summarizeStudioStorage } from "@purusharth/shared";
+import {
+  getLifecycleBadgeLabels,
+  rejectPhotoSchema,
+  summarizePhotosStorageWithFallback,
+} from "@purusharth/shared";
 import { Check, CheckCircle2, CloudUpload, Lock, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -60,14 +64,7 @@ export default function StudioAdminPage() {
 
   const actorRole = normalizeToFourRole(demoRole);
   const storageSummary = useMemo(
-    () =>
-      summarizeStudioStorage(
-        photos.map((p) => ({
-          countsTowardUserQuota: p.countsTowardUserQuota,
-          moderationStatus: p.moderationStatus,
-          sizeBytes: Math.round(p.sizeMb * 1024 * 1024),
-        }))
-      ),
+    () => summarizePhotosStorageWithFallback(photos),
     [photos]
   );
 
@@ -516,6 +513,35 @@ export default function StudioAdminPage() {
                           </span>
                         </div>
                         <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>{p.uploadedBy} · {p.sizeMb} MB</p>
+                        {(() => {
+                          const badges = getLifecycleBadgeLabels({
+                            originalLocation: p.originalLocation,
+                            storageKeyThumb: p.storageKeyThumb,
+                            aiStatus: p.aiStatus,
+                          });
+                          if (badges.length === 0 && !p.simulatedJobsCount) return null;
+                          return (
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                              {badges.map((badge) => (
+                                <span
+                                  key={badge}
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                  style={{ backgroundColor: "var(--ps-surface-low)", color: "var(--ps-ink-secondary)" }}
+                                >
+                                  {badge}
+                                </span>
+                              ))}
+                              {p.simulatedJobsCount ? (
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                  style={{ backgroundColor: "var(--ps-surface-low)", color: "var(--ps-ink-muted)" }}
+                                >
+                                  Simulated jobs: {p.simulatedJobsCount}
+                                </span>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                         {p.moderationStatus === "rejected" && p.rejectionReason && (
                           <p className="mt-1 text-xs font-medium" style={{ color: "var(--ps-danger)" }}>
                             Reason: {p.rejectionReason}

@@ -1,5 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { rejectPhotoSchema, summarizeStudioStorage } from '@purusharth/shared';
+import {
+  getLifecycleBadgeLabels,
+  rejectPhotoSchema,
+  summarizePhotosStorageWithFallback,
+} from '@purusharth/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -63,14 +67,7 @@ export default function StudioConsoleScreen() {
 
   const actorRole = normalizeToFourRole(demoRole);
   const storageSummary = useMemo(
-    () =>
-      summarizeStudioStorage(
-        photos.map((p) => ({
-          countsTowardUserQuota: p.countsTowardUserQuota,
-          moderationStatus: p.moderationStatus,
-          sizeBytes: Math.round(p.sizeMb * 1024 * 1024),
-        }))
-      ),
+    () => summarizePhotosStorageWithFallback(photos),
     [photos]
   );
 
@@ -333,6 +330,22 @@ export default function StudioConsoleScreen() {
                         <Text style={[styles.approvalMeta, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
                           {photo.uploadedBy} · {photo.category} · {photo.sizeMb} MB
                         </Text>
+                        {(() => {
+                          const badges = getLifecycleBadgeLabels({
+                            originalLocation: photo.originalLocation,
+                            storageKeyThumb: photo.storageKeyThumb,
+                            aiStatus: photo.aiStatus,
+                          });
+                          if (badges.length === 0 && !photo.simulatedJobsCount) return null;
+                          const suffix = photo.simulatedJobsCount
+                            ? ` · Simulated jobs: ${photo.simulatedJobsCount}`
+                            : '';
+                          return (
+                            <Text style={{ fontSize: 11, color: colors.inkMuted, fontFamily: fonts.body }}>
+                              {badges.join(' · ')}{suffix}
+                            </Text>
+                          );
+                        })()}
                         {photo.moderationStatus === 'rejected' && photo.rejectionReason ? (
                           <Text style={{ fontSize: 11.5, color: colors.danger, fontFamily: fonts.bodyMedium }}>
                             Reason: {photo.rejectionReason}

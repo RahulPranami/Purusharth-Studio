@@ -254,6 +254,7 @@ function EventDetailContent() {
       file,
       status: "ready",
       progress: 0,
+      retryCount: 0,
     }));
     setUploadQueue((prev) => [...prev, ...next]);
     e.target.value = "";
@@ -265,8 +266,14 @@ function EventDetailContent() {
     let successCount = 0;
 
     for (const item of itemsToRun) {
+      const nextRetryCount =
+        item.status === "error" ? (item.retryCount ?? 0) + 1 : (item.retryCount ?? 0);
       setUploadQueue((prev) =>
-        prev.map((q) => (q.id === item.id ? { ...q, status: "uploading", progress: 45, error: undefined } : q))
+        prev.map((q) =>
+          q.id === item.id
+            ? { ...q, status: "uploading", progress: 45, retryCount: nextRetryCount, error: undefined }
+            : q
+        )
       );
       try {
         if (item.sizeBytes <= 0) {

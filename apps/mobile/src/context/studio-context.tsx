@@ -1,7 +1,16 @@
 import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
-import { eventCodeSchema, isDistinctSelfie, type FaceMatchDecision } from '@purusharth/shared';
+import {
+  approvePhotoTransition,
+  createSubmissionLifecycleRecord,
+  createUploadSubmission,
+  eventCodeSchema,
+  isDistinctSelfie,
+  rejectPhotoTransition,
+  type FaceMatchDecision,
+  type RawDbPhotoRow,
+} from '@purusharth/shared';
 
 import {
   DEFAULT_FONT_THEME_ID,
@@ -24,10 +33,40 @@ import {
   INITIAL_PHOTOS,
   INITIAL_UPLOAD_QUEUE,
   JOINABLE_EVENT,
+  normalizeToFourRole,
   NotificationItem,
   StudioEvent,
   UploadQueueItem,
 } from '@/data/mock-data';
+
+function eventPhotoToRawDbRow(photo: EventPhoto): RawDbPhotoRow {
+  return {
+    id: photo.id,
+    event_id: photo.eventId,
+    folder_id: null,
+    uploaded_by: photo.uploadedBy,
+    source: photo.countsTowardUserQuota ? 'guest' : 'studio_mobile',
+    filename: photo.caption,
+    mime_type: 'image/jpeg',
+    file_size_bytes: photo.sizeBytes ?? Math.round(photo.sizeMb * 1_000_000),
+    width: null,
+    height: null,
+    storage_key_pending: null,
+    storage_key_thumb: photo.storageKeyThumb ?? null,
+    nas_relative_path: null,
+    original_location: photo.originalLocation ?? 'r2_pending',
+    moderation_status: photo.moderationStatus,
+    rejection_reason: photo.rejectionReason ?? null,
+    reviewed_by: photo.reviewedBy ?? null,
+    reviewed_at: photo.reviewedAt ?? null,
+    purge_after: photo.purgeAfter ?? null,
+    counts_toward_user_quota: photo.countsTowardUserQuota,
+    quality_flag: null,
+    ai_status: photo.aiStatus ?? 'waiting',
+    captured_at: null,
+    created_at: new Date().toISOString(),
+  };
+}
 
 const FONT_STORAGE_KEY = 'purusharth_font_theme';
 const THEME_STORAGE_KEY = 'purusharth_gallery_theme';
@@ -581,18 +620,47 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       uploaderName,
       options
     ) => {
-      const shouldAutoApprove = demoRole === 'owner' || (demoRole === 'staff' && autoApproveStaff);
-      const newPhoto: EventPhoto = {
-        id: `up-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      const actorRole = normalizeToFourRole(demoRole);
+      const isStaff = actorRole === 'Studio Admin' || actorRole === 'Studio Staff';
+      const id = `up-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const sizeMb = options?.sizeMb ?? 4.2;
+      const sizeBytes = Math.round(sizeMb * 1_000_000);
+      const submission = createUploadSubmission({
+        id,
         eventId,
-        url: options?.uri || INITIAL_PHOTOS[0].url,
+        filename: `${caption.trim() || 'Uploaded Moment'}.jpg`,
         caption: caption.trim() || 'Uploaded Moment',
         category,
-        dateGroup: 'Today',
-        moderationStatus: shouldAutoApprove ? 'approved' : 'pending',
+        mimeType: 'image/jpeg',
+        fileSizeBytes: sizeBytes,
         uploadedBy: uploaderName,
-        countsTowardUserQuota: !shouldAutoApprove,
-        sizeMb: options?.sizeMb ?? 4.2,
+        uploadedByRole: actorRole,
+        countsTowardUserQuota: !isStaff,
+      });
+      const record = createSubmissionLifecycleRecord(submission, {
+        nowIso: new Date().toISOString(),
+        policy: { autoApproveStaff, quarantineRetentionDays: 30 },
+        source: isStaff ? 'studio_mobile' : 'guest',
+      });
+      const newPhoto: EventPhoto = {
+        id,
+        eventId,
+        url: options?.uri || INITIAL_PHOTOS[0].url,
+        caption: submission.caption,
+        category,
+        dateGroup: 'Today',
+        moderationStatus: record.photo.moderation_status,
+        uploadedBy: uploaderName,
+        countsTowardUserQuota: record.photo.counts_toward_user_quota,
+        sizeBytes,
+        sizeMb,
+        originalLocation: record.photo.original_location,
+        storageKeyThumb: record.photo.storage_key_thumb,
+        aiStatus: record.photo.ai_status,
+        simulatedJobsCount: record.queuedJobs.length > 0 ? record.queuedJobs.length : undefined,
+        purgeAfter: record.photo.purge_after ?? undefined,
+        reviewedBy: record.photo.reviewed_by ?? undefined,
+        reviewedAt: record.photo.reviewed_at ?? undefined,
       };
       setPhotos((prev) => {
         const next = [newPhoto, ...prev];
@@ -604,9 +672,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         action: 'upload',
         targetType: 'photo',
         targetId: newPhoto.id,
-        summary: shouldAutoApprove
-          ? `Published "${newPhoto.caption}" directly`
-          : `Quarantined "${newPhoto.caption}" pending approval`,
+        summary:
+          record.photo.moderation_status === 'approved'
+            ? `Published "${newPhoto.caption}" directly`
+            : `Quarantined "${newPhoto.caption}" pending approval`,
       });
       return newPhoto;
     };
@@ -614,10 +683,31 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const approvePhoto = (photoId: string) => {
       void cloudApi.approvePhoto(photoId, demoRole);
       const target = photos.find((p) => p.id === photoId);
+      const nowIso = new Date().toISOString();
       setPhotos((prev) => {
-        const next = prev.map((p) =>
-          p.id === photoId ? { ...p, moderationStatus: 'approved' as const, rejectionReason: undefined } : p
-        );
+        const next = prev.map((p) => {
+          if (p.id !== photoId) return p;
+          const baseRow = eventPhotoToRawDbRow(p);
+          const rowToApprove =
+            baseRow.moderation_status === 'rejected'
+              ? { ...baseRow, moderation_status: 'pending' as const, rejection_reason: null }
+              : baseRow;
+          const { photo: approved, queuedJobs } = approvePhotoTransition(
+            rowToApprove,
+            demoRole,
+            nowIso
+          );
+          return {
+            ...p,
+            moderationStatus: approved.moderation_status,
+            rejectionReason: undefined,
+            aiStatus: approved.ai_status,
+            simulatedJobsCount: queuedJobs.length,
+            purgeAfter: undefined,
+            reviewedBy: approved.reviewed_by ?? undefined,
+            reviewedAt: approved.reviewed_at ?? undefined,
+          };
+        });
         void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
         return next;
       });
@@ -633,12 +723,28 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
     const batchApprovePhotos = (photoIds: string[]) => {
       void cloudApi.batchApprove(demoRole);
+      const nowIso = new Date().toISOString();
       setPhotos((prev) => {
-        const next = prev.map((p) =>
-          photoIds.includes(p.id)
-            ? { ...p, moderationStatus: 'approved' as const, rejectionReason: undefined }
-            : p
-        );
+        const next = prev.map((p) => {
+          if (p.moderationStatus !== 'pending' || !photoIds.includes(p.id)) {
+            return p;
+          }
+          const { photo: approved, queuedJobs } = approvePhotoTransition(
+            eventPhotoToRawDbRow(p),
+            demoRole,
+            nowIso
+          );
+          return {
+            ...p,
+            moderationStatus: approved.moderation_status,
+            rejectionReason: undefined,
+            aiStatus: approved.ai_status,
+            simulatedJobsCount: queuedJobs.length,
+            purgeAfter: undefined,
+            reviewedBy: approved.reviewed_by ?? undefined,
+            reviewedAt: approved.reviewed_at ?? undefined,
+          };
+        });
         void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
         return next;
       });
@@ -653,10 +759,25 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const rejectPhoto = (photoId: string, reason: string) => {
       void cloudApi.rejectPhoto(photoId, reason, demoRole);
       const target = photos.find((p) => p.id === photoId);
+      const nowIso = new Date().toISOString();
       setPhotos((prev) => {
-        const next = prev.map((p) =>
-          p.id === photoId ? { ...p, moderationStatus: 'rejected' as const, rejectionReason: reason } : p
-        );
+        const next = prev.map((p) => {
+          if (p.id !== photoId) return p;
+          const rejected = rejectPhotoTransition(eventPhotoToRawDbRow(p), demoRole, reason, {
+            nowIso,
+            quarantineRetentionDays: 30,
+          });
+          return {
+            ...p,
+            moderationStatus: rejected.moderation_status,
+            rejectionReason: rejected.rejection_reason ?? reason,
+            aiStatus: rejected.ai_status,
+            simulatedJobsCount: undefined,
+            purgeAfter: rejected.purge_after ?? undefined,
+            reviewedBy: rejected.reviewed_by ?? undefined,
+            reviewedAt: rejected.reviewed_at ?? undefined,
+          };
+        });
         void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
         return next;
       });
@@ -671,12 +792,25 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const batchRejectPhotos = (photoIds: string[], reason: string) => {
+      const nowIso = new Date().toISOString();
       setPhotos((prev) => {
-        const next = prev.map((p) =>
-          photoIds.includes(p.id)
-            ? { ...p, moderationStatus: 'rejected' as const, rejectionReason: reason }
-            : p
-        );
+        const next = prev.map((p) => {
+          if (!photoIds.includes(p.id)) return p;
+          const rejected = rejectPhotoTransition(eventPhotoToRawDbRow(p), demoRole, reason, {
+            nowIso,
+            quarantineRetentionDays: 30,
+          });
+          return {
+            ...p,
+            moderationStatus: rejected.moderation_status,
+            rejectionReason: rejected.rejection_reason ?? reason,
+            aiStatus: rejected.ai_status,
+            simulatedJobsCount: undefined,
+            purgeAfter: rejected.purge_after ?? undefined,
+            reviewedBy: rejected.reviewed_by ?? undefined,
+            reviewedAt: rejected.reviewed_at ?? undefined,
+          };
+        });
         void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
         return next;
       });

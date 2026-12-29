@@ -5,6 +5,7 @@ import {
   createPendingSubmissionRow,
   createSubmissionLifecycleRecord,
   createUploadSubmission,
+  getLifecycleBadgeLabels,
   mapDbPhotoToStudioPhoto,
   markNasSyncedTransition,
   markSubmissionFailed,
@@ -12,6 +13,7 @@ import {
   rejectPhotoTransition,
   retrySubmission,
   summarizeLifecycleStorage,
+  summarizePhotosStorageWithFallback,
   summarizeStudioStorage,
 } from "@purusharth/shared";
 
@@ -95,5 +97,19 @@ describe("M1 Media Lifecycle & Moderation (Mobile)", () => {
     expect(mappedPurged.originalLocation).toBe("purged");
     expect(summarizeStudioStorage([mappedPurged]).personalUploadBytes).toBe(0);
     expect(calculatePersonalQuotaUsageBytes([mappedPurged], "user_guest_m")).toBe(0);
+
+    // Missing lifecycle metadata produces no badges; legacy sizeMb fallback matches decimal MB
+    expect(getLifecycleBadgeLabels(undefined)).toEqual([]);
+    expect(
+      summarizePhotosStorageWithFallback([
+        { countsTowardUserQuota: true, moderationStatus: "pending", sizeMb: 2.5 },
+        {
+          countsTowardUserQuota: true,
+          moderationStatus: "pending",
+          sizeBytes: 9_000_000,
+          originalLocation: "purged",
+        },
+      ]).personalUploadBytes
+    ).toBe(2_500_000);
   });
 });

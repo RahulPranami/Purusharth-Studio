@@ -1,7 +1,18 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { eventCodeSchema, isDistinctSelfie, type FaceMatchDecision, type Role } from "@purusharth/shared";
+import {
+  approvePhotoTransition,
+  createSubmissionLifecycleRecord,
+  createUploadSubmission,
+  eventCodeSchema,
+  isDistinctSelfie,
+  rejectPhotoTransition,
+  type FaceMatchDecision,
+  type OriginalLocation,
+  type RawDbPhotoRow,
+  type Role,
+} from "@purusharth/shared";
 import { loadPhotoBlobUrl, savePhotoBlob } from "@/lib/photo-blob-store";
 
 export type FontThemeId = "bricolage" | "instrument" | "fraunces" | "playfair";
@@ -56,7 +67,43 @@ export type WebPhoto = {
   countsTowardUserQuota: boolean;
   sizeBytes?: number;
   sizeMb: number;
+  originalLocation?: OriginalLocation;
+  storageKeyThumb?: string | null;
+  aiStatus?: RawDbPhotoRow["ai_status"];
+  simulatedJobsCount?: number;
+  purgeAfter?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
 };
+
+function webPhotoToRawDbRow(photo: WebPhoto): RawDbPhotoRow {
+  return {
+    id: photo.id,
+    event_id: photo.eventId,
+    folder_id: null,
+    uploaded_by: photo.uploadedBy,
+    source: photo.countsTowardUserQuota ? "guest" : "studio_web",
+    filename: photo.caption,
+    mime_type: "image/jpeg",
+    file_size_bytes: photo.sizeBytes ?? Math.round(photo.sizeMb * 1_000_000),
+    width: null,
+    height: null,
+    storage_key_pending: null,
+    storage_key_thumb: photo.storageKeyThumb ?? null,
+    nas_relative_path: null,
+    original_location: photo.originalLocation ?? "r2_pending",
+    moderation_status: photo.moderationStatus,
+    rejection_reason: photo.rejectionReason ?? null,
+    reviewed_by: photo.reviewedBy ?? null,
+    reviewed_at: photo.reviewedAt ?? null,
+    purge_after: photo.purgeAfter ?? null,
+    counts_toward_user_quota: photo.countsTowardUserQuota,
+    quality_flag: null,
+    ai_status: photo.aiStatus ?? "waiting",
+    captured_at: null,
+    created_at: new Date().toISOString(),
+  };
+}
 
 export type WebParticipant = {
   id: string;
@@ -836,19 +883,45 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         });
       },
       submitUpload: (eventId, caption, category) => {
-        const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
-        void syncApi("/api/photos", { method: "POST", body: JSON.stringify({ eventId, caption, category }) }, demoRole);
-        const created: WebPhoto = {
-          id: `wup-${Date.now()}`,
+        const actorRole = normalizeToFourRole(demoRole);
+        const isStaff = actorRole === "Studio Admin" || actorRole === "Studio Staff";
+        const id = `wup-${Date.now()}`;
+        const submission = createUploadSubmission({
+          id,
           eventId,
-          url: SEED_PHOTOS[0].url,
+          filename: `${caption.trim() || "Uploaded Moment"}.jpg`,
           caption: caption.trim() || "Uploaded Moment",
           category,
-          dateGroup: "Today",
-          moderationStatus: auto ? "approved" : "pending",
+          mimeType: "image/jpeg",
+          fileSizeBytes: 4_400_000,
           uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
-          countsTowardUserQuota: !auto,
+          uploadedByRole: actorRole,
+          countsTowardUserQuota: !isStaff,
+        });
+        const record = createSubmissionLifecycleRecord(submission, {
+          nowIso: new Date().toISOString(),
+          policy: { autoApproveStaff, quarantineRetentionDays: 30 },
+        });
+        void syncApi("/api/photos", { method: "POST", body: JSON.stringify({ eventId, caption, category }) }, demoRole);
+        const created: WebPhoto = {
+          id,
+          eventId,
+          url: SEED_PHOTOS[0].url,
+          caption: submission.caption,
+          category,
+          dateGroup: "Today",
+          moderationStatus: record.photo.moderation_status,
+          uploadedBy: submission.uploadedBy,
+          countsTowardUserQuota: record.photo.counts_toward_user_quota,
+          sizeBytes: record.photo.file_size_bytes,
           sizeMb: 4.4,
+          originalLocation: record.photo.original_location,
+          storageKeyThumb: record.photo.storage_key_thumb,
+          aiStatus: record.photo.ai_status,
+          simulatedJobsCount: record.queuedJobs.length > 0 ? record.queuedJobs.length : undefined,
+          purgeAfter: record.photo.purge_after ?? undefined,
+          reviewedBy: record.photo.reviewed_by ?? undefined,
+          reviewedAt: record.photo.reviewed_at ?? undefined,
         };
         const persistPhotos = (next: WebPhoto[]) => {
           try {
@@ -865,12 +938,30 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           persistPhotos(next);
           return next;
         });
-        log("UPLOAD", auto ? `Published "${created.caption}"` : `Quarantined "${created.caption}" for approval`);
+        log(
+          "UPLOAD",
+          created.moderationStatus === "approved"
+            ? `Published "${created.caption}"`
+            : `Quarantined "${created.caption}" for approval`
+        );
         return created;
       },
       uploadRealPhoto: async (eventId, file, caption, category) => {
-        const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
+        const actorRole = normalizeToFourRole(demoRole);
+        const isStaff = actorRole === "Studio Admin" || actorRole === "Studio Staff";
         const id = `wup-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const submission = createUploadSubmission({
+          id,
+          eventId,
+          filename: file.name,
+          caption: caption.trim() || file.name,
+          category,
+          mimeType: file.type || "image/jpeg",
+          fileSizeBytes: file.size,
+          uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
+          uploadedByRole: actorRole,
+          countsTowardUserQuota: !isStaff,
+        });
         try {
           await savePhotoBlob(id, file);
         } catch {
@@ -878,6 +969,10 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
             "Unable to save photo in browser storage. Check available disk space or storage permissions."
           );
         }
+        const record = createSubmissionLifecycleRecord(submission, {
+          nowIso: new Date().toISOString(),
+          policy: { autoApproveStaff, quarantineRetentionDays: 30 },
+        });
         const url = URL.createObjectURL(file);
         objectUrlsRef.current.add(url);
         const created: WebPhoto = {
@@ -885,14 +980,21 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           eventId,
           url,
           blobStorageKey: id,
-          caption: caption.trim() || file.name,
+          caption: submission.caption,
           category,
           dateGroup: "Today",
-          moderationStatus: auto ? "approved" : "pending",
-          uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
-          countsTowardUserQuota: !auto,
+          moderationStatus: record.photo.moderation_status,
+          uploadedBy: submission.uploadedBy,
+          countsTowardUserQuota: record.photo.counts_toward_user_quota,
           sizeBytes: file.size,
           sizeMb: Number((file.size / 1_000_000).toFixed(2)) || 0.4,
+          originalLocation: record.photo.original_location,
+          storageKeyThumb: record.photo.storage_key_thumb,
+          aiStatus: record.photo.ai_status,
+          simulatedJobsCount: record.queuedJobs.length > 0 ? record.queuedJobs.length : undefined,
+          purgeAfter: record.photo.purge_after ?? undefined,
+          reviewedBy: record.photo.reviewed_by ?? undefined,
+          reviewedAt: record.photo.reviewed_at ?? undefined,
         };
         setPhotos((prev) => {
           const next = [created, ...prev];
@@ -906,15 +1008,41 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           }
           return next;
         });
-        log("UPLOAD", auto ? `Uploaded "${created.caption}"` : `Quarantined "${created.caption}" for approval`);
+        log(
+          "UPLOAD",
+          created.moderationStatus === "approved"
+            ? `Uploaded "${created.caption}"`
+            : `Quarantined "${created.caption}" for approval`
+        );
         return created;
       },
       approvePhoto: (id) => {
         void syncApi(`/api/photos/${id}/approve`, { method: "POST" }, demoRole);
+        const nowIso = new Date().toISOString();
         setPhotos((prev) => {
-          const next = prev.map((p) =>
-            p.id === id ? { ...p, moderationStatus: "approved" as const, rejectionReason: undefined } : p
-          );
+          const next = prev.map((p) => {
+            if (p.id !== id) return p;
+            const baseRow = webPhotoToRawDbRow(p);
+            const rowToApprove =
+              baseRow.moderation_status === "rejected"
+                ? { ...baseRow, moderation_status: "pending" as const, rejection_reason: null }
+                : baseRow;
+            const { photo: approved, queuedJobs } = approvePhotoTransition(
+              rowToApprove,
+              demoRole,
+              nowIso
+            );
+            return {
+              ...p,
+              moderationStatus: approved.moderation_status,
+              rejectionReason: undefined,
+              aiStatus: approved.ai_status,
+              simulatedJobsCount: queuedJobs.length,
+              purgeAfter: undefined,
+              reviewedBy: approved.reviewed_by ?? undefined,
+              reviewedAt: approved.reviewed_at ?? undefined,
+            };
+          });
           try {
             const serializable = next.map((p) =>
               p.blobStorageKey ? { ...p, url: "" } : p
@@ -930,15 +1058,31 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       batchApprove: (ids) => {
         void syncApi("/api/photos/batch-approve", { method: "POST" }, demoRole);
         const targetSet = ids ? new Set(ids) : null;
+        const nowIso = new Date().toISOString();
         const count = targetSet
           ? photos.filter((p) => targetSet.has(p.id) && p.moderationStatus === "pending").length
           : photos.filter((p) => p.moderationStatus === "pending").length;
         setPhotos((prev) => {
-          const next = prev.map((p) =>
-            p.moderationStatus === "pending" && (!targetSet || targetSet.has(p.id))
-              ? { ...p, moderationStatus: "approved" as const, rejectionReason: undefined }
-              : p
-          );
+          const next = prev.map((p) => {
+            if (p.moderationStatus !== "pending" || (targetSet && !targetSet.has(p.id))) {
+              return p;
+            }
+            const { photo: approved, queuedJobs } = approvePhotoTransition(
+              webPhotoToRawDbRow(p),
+              demoRole,
+              nowIso
+            );
+            return {
+              ...p,
+              moderationStatus: approved.moderation_status,
+              rejectionReason: undefined,
+              aiStatus: approved.ai_status,
+              simulatedJobsCount: queuedJobs.length,
+              purgeAfter: undefined,
+              reviewedBy: approved.reviewed_by ?? undefined,
+              reviewedAt: approved.reviewed_at ?? undefined,
+            };
+          });
           try {
             const serializable = next.map((p) =>
               p.blobStorageKey ? { ...p, url: "" } : p
@@ -953,10 +1097,25 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       },
       rejectPhoto: (id, reason) => {
         void syncApi(`/api/photos/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }, demoRole);
+        const nowIso = new Date().toISOString();
         setPhotos((prev) => {
-          const next = prev.map((p) =>
-            p.id === id ? { ...p, moderationStatus: "rejected" as const, rejectionReason: reason } : p
-          );
+          const next = prev.map((p) => {
+            if (p.id !== id) return p;
+            const rejected = rejectPhotoTransition(webPhotoToRawDbRow(p), demoRole, reason, {
+              nowIso,
+              quarantineRetentionDays: 30,
+            });
+            return {
+              ...p,
+              moderationStatus: rejected.moderation_status,
+              rejectionReason: rejected.rejection_reason ?? reason,
+              aiStatus: rejected.ai_status,
+              simulatedJobsCount: undefined,
+              purgeAfter: rejected.purge_after ?? undefined,
+              reviewedBy: rejected.reviewed_by ?? undefined,
+              reviewedAt: rejected.reviewed_at ?? undefined,
+            };
+          });
           try {
             const serializable = next.map((p) =>
               p.blobStorageKey ? { ...p, url: "" } : p
@@ -971,10 +1130,25 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       },
       batchReject: (ids, reason) => {
         const targetSet = new Set(ids);
+        const nowIso = new Date().toISOString();
         setPhotos((prev) => {
-          const next = prev.map((p) =>
-            targetSet.has(p.id) ? { ...p, moderationStatus: "rejected" as const, rejectionReason: reason } : p
-          );
+          const next = prev.map((p) => {
+            if (!targetSet.has(p.id)) return p;
+            const rejected = rejectPhotoTransition(webPhotoToRawDbRow(p), demoRole, reason, {
+              nowIso,
+              quarantineRetentionDays: 30,
+            });
+            return {
+              ...p,
+              moderationStatus: rejected.moderation_status,
+              rejectionReason: rejected.rejection_reason ?? reason,
+              aiStatus: rejected.ai_status,
+              simulatedJobsCount: undefined,
+              purgeAfter: rejected.purge_after ?? undefined,
+              reviewedBy: rejected.reviewed_by ?? undefined,
+              reviewedAt: rejected.reviewed_at ?? undefined,
+            };
+          });
           try {
             const serializable = next.map((p) =>
               p.blobStorageKey ? { ...p, url: "" } : p

@@ -534,3 +534,31 @@ export function summarizeLifecycleStorage(
     }))
   );
 }
+
+/**
+ * Returns display badges strictly from present lifecycle metadata.
+ * Returns `[]` when lifecycle metadata is absent so UI never fabricates status badges.
+ */
+export function getLifecycleBadgeLabels(
+  meta?: Partial<PhotoLifecycleMetadata> | null
+): string[] {
+  if (!meta) return [];
+  if (meta.originalLocation === "purged") {
+    return ["Purged"];
+  }
+  const labels: string[] = [];
+  if (meta.originalLocation === "nas_synced") {
+    labels.push("NAS Synced");
+  } else if (meta.originalLocation === "r2_pending") {
+    labels.push("Pending R2");
+  }
+  if (meta.storageKeyThumb) {
+    labels.push("Thumb Ready");
+  }
+  if (meta.aiStatus === "queued") {
+    labels.push("Simulated: AI Queued");
+  } else if (meta.aiStatus === "indexed") {
+    labels.push("AI Indexed");
+  }
+  return labels;
+}
