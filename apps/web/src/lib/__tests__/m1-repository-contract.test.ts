@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   InMemoryStorageAdapter,
   MockRepository,
+  SyntheticSqlRepository,
+  createStudioRepository,
   formatCaptionFromFilename,
   formatIsoDateLabel,
   mapDbEventToStudioEvent,
@@ -252,5 +254,23 @@ describe("M1 StudioRepository Contract & SQL-Shaped Data Mappers", () => {
     expect(mapDbPolicyToStudioPolicy(policyRow).autoApproveStaff).toBe(true);
     expect(mapDbRoleToDomainRole("owner_admin")).toBe("Studio Admin");
     expect(mapDbRoleToDomainRole("full")).toBe("Guest");
+
+    // Repository factory defaults to MockRepository and supports synthetic-sql
+    expect(createStudioRepository()).toBeInstanceOf(MockRepository);
+    expect(() => createStudioRepository({ mode: "synthetic-sql" })).toThrow(
+      "syntheticState is required"
+    );
+    expect(
+      createStudioRepository({
+        mode: "synthetic-sql",
+        syntheticState: {
+          currentUserId: "u1",
+          events: [],
+          photos: [],
+          favourites: [],
+          notifications: [],
+        },
+      })
+    ).toBeInstanceOf(SyntheticSqlRepository);
   });
 });

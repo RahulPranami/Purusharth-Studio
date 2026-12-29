@@ -1,3 +1,4 @@
+import { MAX_ZIP_PHOTOS, validateZipSelection } from '@purusharth/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import { requestPermissionsAsync, saveToLibraryAsync } from 'expo-media-library';
 import { Platform } from 'react-native';
@@ -8,6 +9,23 @@ export interface SaveablePhoto {
   previewUrl?: string;
   originalUrl?: string;
   caption: string;
+  sizeBytes?: number;
+  sizeMb?: number;
+}
+
+function resolveDeclaredMobileByteSize(
+  photo: Pick<SaveablePhoto, 'sizeBytes' | 'sizeMb'>
+): number | null {
+  if (photo.sizeBytes !== undefined) {
+    return photo.sizeBytes;
+  }
+  if (photo.sizeMb !== undefined) {
+    if (!Number.isFinite(photo.sizeMb) || photo.sizeMb < 0) {
+      return photo.sizeMb;
+    }
+    return Math.round(photo.sizeMb * 1_000_000);
+  }
+  return null;
 }
 
 export type BulkSaveStatus = 'saved' | 'permission-denied' | 'cancelled' | 'failed';
@@ -87,6 +105,34 @@ export async function savePhotosToDevice(
       formats: [],
       message: 'Select at least one photo to save.',
     };
+  }
+  if (photos.length > MAX_ZIP_PHOTOS) {
+    return {
+      status: 'failed',
+      savedCount: 0,
+      failedCount: 0,
+      formats: [],
+      message: `Bulk save supports up to ${MAX_ZIP_PHOTOS} photos at a time (${photos.length} selected).`,
+    };
+  }
+  const knownSizedPhotos: { id: string; sizeBytes: number }[] = [];
+  for (const photo of photos) {
+    const declaredBytes = resolveDeclaredMobileByteSize(photo);
+    if (declaredBytes !== null) {
+      knownSizedPhotos.push({ id: photo.id, sizeBytes: declaredBytes });
+    }
+  }
+  if (knownSizedPhotos.length > 0) {
+    const preflight = validateZipSelection(knownSizedPhotos);
+    if (!preflight.ok) {
+      return {
+        status: 'failed',
+        savedCount: 0,
+        failedCount: 0,
+        formats: [],
+        message: preflight.reason,
+      };
+    }
   }
 
   if (Platform.OS === 'web' && typeof document !== 'undefined') {

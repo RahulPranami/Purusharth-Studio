@@ -1,6 +1,8 @@
 import {
   InMemoryStorageAdapter,
   MockRepository,
+  SyntheticSqlRepository,
+  createStudioRepository,
   formatIsoDateLabel,
   mapDbEventToStudioEvent,
   mapDbNotificationToStudioNotification,
@@ -106,5 +108,19 @@ describe("M1 StudioRepository Contract (Mobile)", () => {
     expect(formatIsoDateLabel("2026-02-15T01:00:00+05:30")).toBe("14 Feb 2026");
     expect(formatIsoDateLabel("not-a-date")).toBe("not-a-date");
     expect(formatIsoDateLabel("2026-13-40")).toBe("2026-13-40");
+
+    expect(createStudioRepository()).toBeInstanceOf(MockRepository);
+    expect(
+      createStudioRepository({
+        mode: "synthetic-sql",
+        syntheticState: {
+          currentUserId: "u1",
+          events: [],
+          photos: [],
+          favourites: [],
+          notifications: [],
+        },
+      })
+    ).toBeInstanceOf(SyntheticSqlRepository);
   });
 });

@@ -2,18 +2,20 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DEFAULT_GUEST_QUOTA_BYTES,
   approvePhotoTransition,
   createSubmissionLifecycleRecord,
   createUploadSubmission,
   eventCodeSchema,
   isDistinctSelfie,
+  purgeExpiredPhotoTransition,
   rejectPhotoTransition,
   type FaceMatchDecision,
   type OriginalLocation,
   type RawDbPhotoRow,
   type Role,
 } from "@purusharth/shared";
-import { loadPhotoBlobUrl, savePhotoBlob } from "@/lib/photo-blob-store";
+import { deletePhotoBlob, loadPhotoBlobUrl, savePhotoBlob } from "@/lib/photo-blob-store";
 
 export type FontThemeId = "bricolage" | "instrument" | "fraunces" | "playfair";
 export type DemoRole = "owner" | "staff" | "client";
@@ -335,6 +337,7 @@ type StoreValue = {
   batchApprove: (ids?: string[]) => void;
   rejectPhoto: (id: string, reason: string) => void;
   batchReject: (ids: string[], reason: string) => void;
+  runSimulatedExpiryPurge: (nowIso?: string) => { purgedCount: number; freedBytes: number };
   changeRole: (participantId: string, role: EventAccessRole) => void;
   changeQuota: (participantId: string, quotaMb: number | null) => void;
 };
@@ -886,18 +889,35 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         const actorRole = normalizeToFourRole(demoRole);
         const isStaff = actorRole === "Studio Admin" || actorRole === "Studio Staff";
         const id = `wup-${Date.now()}`;
-        const submission = createUploadSubmission({
-          id,
-          eventId,
-          filename: `${caption.trim() || "Uploaded Moment"}.jpg`,
-          caption: caption.trim() || "Uploaded Moment",
-          category,
-          mimeType: "image/jpeg",
-          fileSizeBytes: 4_400_000,
-          uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
-          uploadedByRole: actorRole,
-          countsTowardUserQuota: !isStaff,
-        });
+        const uploadedBy = demoRole === "client" ? "Guest Upload" : "Purusharth Studio";
+        const matchingParticipant = participants.find(
+          (p) => p.eventId === eventId && p.name === uploadedBy
+        );
+        const quotaBytes =
+          matchingParticipant !== undefined
+            ? matchingParticipant.quotaMb === null
+              ? null
+              : matchingParticipant.quotaMb * 1024 * 1024
+            : DEFAULT_GUEST_QUOTA_BYTES;
+        const submission = createUploadSubmission(
+          {
+            id,
+            eventId,
+            filename: `${caption.trim() || "Uploaded Moment"}.jpg`,
+            caption: caption.trim() || "Uploaded Moment",
+            category,
+            mimeType: "image/jpeg",
+            fileSizeBytes: 4_400_000,
+            uploadedBy,
+            uploadedByRole: actorRole,
+            countsTowardUserQuota: !isStaff,
+          },
+          {
+            existingPhotos: photos.map(webPhotoToRawDbRow),
+            quotaBytes,
+            enforceUploadLimits,
+          }
+        );
         const record = createSubmissionLifecycleRecord(submission, {
           nowIso: new Date().toISOString(),
           policy: { autoApproveStaff, quarantineRetentionDays: 30 },
@@ -950,18 +970,35 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         const actorRole = normalizeToFourRole(demoRole);
         const isStaff = actorRole === "Studio Admin" || actorRole === "Studio Staff";
         const id = `wup-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-        const submission = createUploadSubmission({
-          id,
-          eventId,
-          filename: file.name,
-          caption: caption.trim() || file.name,
-          category,
-          mimeType: file.type || "image/jpeg",
-          fileSizeBytes: file.size,
-          uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
-          uploadedByRole: actorRole,
-          countsTowardUserQuota: !isStaff,
-        });
+        const uploadedBy = demoRole === "client" ? "Guest Upload" : "Purusharth Studio";
+        const matchingParticipant = participants.find(
+          (p) => p.eventId === eventId && p.name === uploadedBy
+        );
+        const quotaBytes =
+          matchingParticipant !== undefined
+            ? matchingParticipant.quotaMb === null
+              ? null
+              : matchingParticipant.quotaMb * 1024 * 1024
+            : DEFAULT_GUEST_QUOTA_BYTES;
+        const submission = createUploadSubmission(
+          {
+            id,
+            eventId,
+            filename: file.name,
+            caption: caption.trim() || file.name,
+            category,
+            mimeType: file.type || "image/jpeg",
+            fileSizeBytes: file.size,
+            uploadedBy,
+            uploadedByRole: actorRole,
+            countsTowardUserQuota: !isStaff,
+          },
+          {
+            existingPhotos: photos.map(webPhotoToRawDbRow),
+            quotaBytes,
+            enforceUploadLimits,
+          }
+        );
         try {
           await savePhotoBlob(id, file);
         } catch {
@@ -1160,6 +1197,53 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           return next;
         });
         log("REJECT", `Batch rejected ${ids.length} uploads (${reason})`);
+      },
+      runSimulatedExpiryPurge: (nowIso) => {
+        const effectiveNow = nowIso ?? new Date().toISOString();
+        const nowMs = Date.parse(effectiveNow);
+        let purgedCount = 0;
+        let freedBytes = 0;
+        const next = photos.map((p) => {
+          if (
+            p.moderationStatus === "approved" ||
+            p.originalLocation === "purged" ||
+            !p.purgeAfter
+          ) {
+            return p;
+          }
+          const purgeMs = Date.parse(p.purgeAfter);
+          if (Number.isNaN(purgeMs) || nowMs < purgeMs) {
+            return p;
+          }
+          const { photo: purged } = purgeExpiredPhotoTransition(
+            webPhotoToRawDbRow(p),
+            effectiveNow
+          );
+          purgedCount += 1;
+          freedBytes += purged.file_size_bytes;
+          if (p.blobStorageKey) {
+            void deletePhotoBlob(p.blobStorageKey);
+          }
+          return {
+            ...p,
+            originalLocation: purged.original_location,
+            storageKeyThumb: null,
+            simulatedJobsCount: undefined,
+          };
+        });
+        if (purgedCount > 0) {
+          setPhotos(next);
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          log("PURGE_SIMULATED", `Simulated expiry purge marked ${purgedCount} item(s) as Purged`);
+        }
+        return { purgedCount, freedBytes };
       },
       changeRole: (participantId, role) => {
         void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ role }) }, demoRole);

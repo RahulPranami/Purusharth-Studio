@@ -290,6 +290,7 @@ function EventDetailContent() {
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Upload failed.";
+        setUploadError(msg);
         setUploadQueue((prev) =>
           prev.map((q) => (q.id === item.id ? { ...q, status: "error", progress: 0, error: msg } : q))
         );

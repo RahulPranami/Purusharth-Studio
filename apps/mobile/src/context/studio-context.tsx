@@ -2,11 +2,13 @@ import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import {
+  DEFAULT_GUEST_QUOTA_BYTES,
   approvePhotoTransition,
   createSubmissionLifecycleRecord,
   createUploadSubmission,
   eventCodeSchema,
   isDistinctSelfie,
+  purgeExpiredPhotoTransition,
   rejectPhotoTransition,
   type FaceMatchDecision,
   type RawDbPhotoRow,
@@ -165,6 +167,7 @@ type StudioContextValue = {
   batchApprovePhotos: (photoIds: string[]) => void;
   rejectPhoto: (photoId: string, reason: string) => void;
   batchRejectPhotos: (photoIds: string[], reason: string) => void;
+  runSimulatedExpiryPurge: (nowIso?: string) => { purgedCount: number; freedBytes: number };
   deletePhoto: (photoId: string) => void;
   setDownloadOriginal: (value: boolean) => void;
   setGalleryTheme: (theme: 'light' | 'dark') => void;
@@ -625,18 +628,34 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const id = `up-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       const sizeMb = options?.sizeMb ?? 4.2;
       const sizeBytes = Math.round(sizeMb * 1_000_000);
-      const submission = createUploadSubmission({
-        id,
-        eventId,
-        filename: `${caption.trim() || 'Uploaded Moment'}.jpg`,
-        caption: caption.trim() || 'Uploaded Moment',
-        category,
-        mimeType: 'image/jpeg',
-        fileSizeBytes: sizeBytes,
-        uploadedBy: uploaderName,
-        uploadedByRole: actorRole,
-        countsTowardUserQuota: !isStaff,
-      });
+      const matchingParticipant = participants.find(
+        (p) => p.eventId === eventId && p.name === uploaderName
+      );
+      const quotaBytes =
+        matchingParticipant !== undefined
+          ? matchingParticipant.quotaMb === null
+            ? null
+            : matchingParticipant.quotaMb * 1024 * 1024
+          : DEFAULT_GUEST_QUOTA_BYTES;
+      const submission = createUploadSubmission(
+        {
+          id,
+          eventId,
+          filename: `${caption.trim() || 'Uploaded Moment'}.jpg`,
+          caption: caption.trim() || 'Uploaded Moment',
+          category,
+          mimeType: 'image/jpeg',
+          fileSizeBytes: sizeBytes,
+          uploadedBy: uploaderName,
+          uploadedByRole: actorRole,
+          countsTowardUserQuota: !isStaff,
+        },
+        {
+          existingPhotos: photos.map(eventPhotoToRawDbRow),
+          quotaBytes,
+          enforceUploadLimits,
+        }
+      );
       const record = createSubmissionLifecycleRecord(submission, {
         nowIso: new Date().toISOString(),
         policy: { autoApproveStaff, quarantineRetentionDays: 30 },
@@ -822,6 +841,49 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
+    const runSimulatedExpiryPurge: StudioContextValue['runSimulatedExpiryPurge'] = (nowIso) => {
+      const effectiveNow = nowIso ?? new Date().toISOString();
+      const nowMs = Date.parse(effectiveNow);
+      let purgedCount = 0;
+      let freedBytes = 0;
+      const next = photos.map((p) => {
+        if (
+          p.moderationStatus === 'approved' ||
+          p.originalLocation === 'purged' ||
+          !p.purgeAfter
+        ) {
+          return p;
+        }
+        const purgeMs = Date.parse(p.purgeAfter);
+        if (Number.isNaN(purgeMs) || nowMs < purgeMs) {
+          return p;
+        }
+        const { photo: purged } = purgeExpiredPhotoTransition(
+          eventPhotoToRawDbRow(p),
+          effectiveNow
+        );
+        purgedCount += 1;
+        freedBytes += purged.file_size_bytes;
+        return {
+          ...p,
+          originalLocation: purged.original_location,
+          storageKeyThumb: null,
+          simulatedJobsCount: undefined,
+        };
+      });
+      if (purgedCount > 0) {
+        setPhotos(next);
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        appendLog({
+          action: 'delete',
+          targetType: 'photo',
+          targetId: 'quarantine-purge',
+          summary: `Simulated expiry purge marked ${purgedCount} item(s) as Purged`,
+        });
+      }
+      return { purgedCount, freedBytes };
+    };
+
     const deletePhoto = (photoId: string) => {
       void cloudApi.deletePhoto(photoId, demoRole);
       const target = photos.find((p) => p.id === photoId);
@@ -915,6 +977,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       batchApprovePhotos,
       rejectPhoto,
       batchRejectPhotos,
+      runSimulatedExpiryPurge,
       deletePhoto,
       setDownloadOriginal,
       setGalleryTheme,

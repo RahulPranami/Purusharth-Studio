@@ -2,6 +2,7 @@
 
 import { SignInButton, useAuth } from "@clerk/nextjs";
 import {
+  formatIsoDateLabel,
   getLifecycleBadgeLabels,
   rejectPhotoSchema,
   summarizePhotosStorageWithFallback,
@@ -28,6 +29,7 @@ export default function StudioAdminPage() {
     batchApprove,
     rejectPhoto,
     batchReject,
+    runSimulatedExpiryPurge,
     changeQuota,
     changeRole,
     createEvent,
@@ -392,6 +394,22 @@ export default function StudioAdminPage() {
                   {pill.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const { purgedCount } = runSimulatedExpiryPurge();
+                  setModToast(
+                    purgedCount > 0
+                      ? `Simulated expiry purge: ${purgedCount} item(s) marked Purged.`
+                      : "Simulated expiry purge: 0 expired items eligible."
+                  );
+                  setTimeout(() => setModToast(""), 3500);
+                }}
+                className="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+                style={{ borderColor: "var(--ps-border-strong)", color: "var(--ps-ink-secondary)", backgroundColor: "var(--ps-surface)" }}
+              >
+                Run Simulated Expiry Purge
+              </button>
             </div>
 
             {modFilter === "pending" && pendingPhotos.length > 0 && (
@@ -545,6 +563,11 @@ export default function StudioAdminPage() {
                         {p.moderationStatus === "rejected" && p.rejectionReason && (
                           <p className="mt-1 text-xs font-medium" style={{ color: "var(--ps-danger)" }}>
                             Reason: {p.rejectionReason}
+                          </p>
+                        )}
+                        {p.purgeAfter && p.originalLocation !== "purged" && (
+                          <p className="mt-0.5 text-[11px]" style={{ color: "var(--ps-ink-muted)" }}>
+                            Purge scheduled: {formatIsoDateLabel(p.purgeAfter)}
                           </p>
                         )}
                       </div>

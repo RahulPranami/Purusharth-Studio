@@ -118,6 +118,36 @@ describe("Mobile Slice 3 bulk save & format fidelity", () => {
     expect((saveToLibraryAsync as jest.Mock).mock.calls[2][0]).toMatch(/\.jpg$/);
   });
 
+  it("rejects > 50 photos, > 500,000,000 bytes, and invalid sizes before requesting permissions or downloading", async () => {
+    const fiftyOne = Array.from({ length: 51 }, (_, idx) => ({
+      id: `m-${idx}`,
+      url: `https://ex.com/${idx}.jpg`,
+      caption: `Photo ${idx}`,
+      sizeBytes: 100,
+    }));
+    const countRes = await savePhotosToDevice(fiftyOne, { downloadOriginal: true });
+    expect(countRes.status).toBe("failed");
+    expect(countRes.message).toContain("up to 50 photos");
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
+
+    const oversized = await savePhotosToDevice(
+      [{ id: "big", url: "https://ex.com/big.jpg", caption: "Big", sizeBytes: 500_000_001 }],
+      { downloadOriginal: true }
+    );
+    expect(oversized.status).toBe("failed");
+    expect(oversized.message).toContain("500,000,000 bytes");
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+
+    const invalid = await savePhotosToDevice(
+      [{ id: "bad", url: "https://ex.com/bad.jpg", caption: "Bad", sizeBytes: -1 }],
+      { downloadOriginal: true }
+    );
+    expect(invalid.status).toBe("failed");
+    expect(invalid.message).toContain("invalid byte size");
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
   it("does not claim WebP Preview when preview mode receives JPEG/PNG", async () => {
     (requestPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     (saveToLibraryAsync as jest.Mock).mockResolvedValue(undefined);

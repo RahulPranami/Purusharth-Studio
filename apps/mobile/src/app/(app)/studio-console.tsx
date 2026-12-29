@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
+  formatIsoDateLabel,
   getLifecycleBadgeLabels,
   rejectPhotoSchema,
   summarizePhotosStorageWithFallback,
@@ -46,6 +47,7 @@ export default function StudioConsoleScreen() {
     batchApprovePhotos,
     rejectPhoto,
     batchRejectPhotos,
+    runSimulatedExpiryPurge,
     updateUserQuota,
     setAutoApproveStaff,
     setEnforceUploadLimits,
@@ -300,6 +302,25 @@ export default function StudioConsoleScreen() {
                 </View>
               )}
 
+              <Pressable
+                onPress={() => {
+                  const { purgedCount } = runSimulatedExpiryPurge();
+                  Alert.alert(
+                    'Simulated Expiry Purge',
+                    purgedCount > 0
+                      ? `${purgedCount} expired item(s) marked Purged.`
+                      : '0 expired items eligible for purge.'
+                  );
+                }}
+                style={[
+                  styles.miniBtn,
+                  { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
+                ]}>
+                <Text style={[styles.miniBtnText, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
+                  Run Simulated Expiry Purge
+                </Text>
+              </Pressable>
+
               {filteredModPhotos.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                   <Ionicons name="checkmark-circle-outline" size={28} color={colors.success} />
@@ -349,6 +370,11 @@ export default function StudioConsoleScreen() {
                         {photo.moderationStatus === 'rejected' && photo.rejectionReason ? (
                           <Text style={{ fontSize: 11.5, color: colors.danger, fontFamily: fonts.bodyMedium }}>
                             Reason: {photo.rejectionReason}
+                          </Text>
+                        ) : null}
+                        {photo.purgeAfter && photo.originalLocation !== 'purged' ? (
+                          <Text style={{ fontSize: 11, color: colors.inkMuted, fontFamily: fonts.body }}>
+                            Purge scheduled: {formatIsoDateLabel(photo.purgeAfter)}
                           </Text>
                         ) : null}
                         {photo.moderationStatus === 'pending' ? (

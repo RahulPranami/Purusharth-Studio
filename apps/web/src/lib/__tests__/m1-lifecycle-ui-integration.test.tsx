@@ -8,7 +8,7 @@ import {
 } from "@purusharth/shared";
 import StudioAdminPage from "../../app/admin/page";
 import EventDetailPage from "../../app/events/[id]/page";
-import { StudioStoreProvider } from "../../components/studio-store";
+import { StudioStoreProvider, useStudioStore } from "../../components/studio-store";
 
 const blobStore = new Map<string, Blob>();
 let failNextBlobSave = false;
@@ -99,11 +99,32 @@ describe("Media Lifecycle UI Integration", () => {
     });
 
     first.unmount();
+    function GuestRoleSwitch() {
+      const { setDemoRole, setEnforceUploadLimits } = useStudioStore();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setDemoRole("client");
+            setEnforceUploadLimits(true);
+          }}
+        >
+          Switch Guest
+        </button>
+      );
+    }
+
     render(
       <StudioStoreProvider>
+        <GuestRoleSwitch />
         <EventDetailPage />
       </StudioStoreProvider>
     );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Switch Guest" })).toBeTruthy();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.click(screen.getByRole("button", { name: "Switch Guest" }));
     expect(await screen.findByAltText("retry-shot.jpg")).toBeTruthy();
   });
 
@@ -217,5 +238,138 @@ describe("Media Lifecycle UI Integration", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Approvals/i }));
     expect(screen.getByRole("button", { name: /^Rejected \(0\)/i })).toBeTruthy();
+  });
+
+  it("blocks over-quota guest uploads when Enforce Limits is enabled", async () => {
+    window.localStorage.setItem("ps_demo_role", "client");
+    window.localStorage.setItem(
+      "ps_policies_v1",
+      JSON.stringify({ autoApproveStaff: true, enforceUploadLimits: true })
+    );
+    window.localStorage.setItem(
+      "ps_participants_v1",
+      JSON.stringify([
+        {
+          id: "u-guest-test",
+          eventId: "parth-prashansha",
+          name: "Guest Upload",
+          email: "guest@example.com",
+          role: "Guest",
+          inviteStatus: "Active",
+          usedMb: 0,
+          quotaMb: 1,
+        },
+      ])
+    );
+
+    function GuestRoleSwitch() {
+      const { setDemoRole, setEnforceUploadLimits } = useStudioStore();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setDemoRole("client");
+            setEnforceUploadLimits(true);
+          }}
+        >
+          Switch Guest
+        </button>
+      );
+    }
+
+    render(
+      <StudioStoreProvider>
+        <GuestRoleSwitch />
+        <EventDetailPage />
+      </StudioStoreProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Switch Guest" })).toBeTruthy();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.click(screen.getByRole("button", { name: "Switch Guest" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Upload Photo/i }));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const oversizedForGuest = new File([new Uint8Array(2_000_000)], "too-large.jpg", {
+      type: "image/jpeg",
+    });
+    fireEvent.change(fileInput, { target: { files: [oversizedForGuest] } });
+    fireEvent.click(screen.getByRole("button", { name: /Submit 1 for Approval/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("Personal upload quota exceeded");
+    });
+    expect(blobStore.size).toBe(0);
+  });
+
+  it("runs simulated expiry purge for expired rejected items and leaves non-expired items untouched", async () => {
+    window.localStorage.setItem(
+      "ps_photos_v1",
+      JSON.stringify([
+        {
+          id: "exp-1",
+          eventId: "vidhi-raj",
+          url: "https://cdn.example.com/exp-1.jpg",
+          caption: "Expired Rejected",
+          category: "Wedding",
+          dateGroup: "10 Dec 2025",
+          moderationStatus: "rejected",
+          rejectionReason: "Blurry",
+          uploadedBy: "Guest",
+          countsTowardUserQuota: true,
+          sizeBytes: 3_000_000,
+          sizeMb: 3.0,
+          originalLocation: "r2_pending",
+          purgeAfter: "2020-01-01T00:00:00.000Z",
+        },
+        {
+          id: "keep-1",
+          eventId: "vidhi-raj",
+          url: "https://cdn.example.com/keep-1.jpg",
+          caption: "Future Rejected",
+          category: "Wedding",
+          dateGroup: "10 Dec 2025",
+          moderationStatus: "rejected",
+          rejectionReason: "Duplicate",
+          uploadedBy: "Guest",
+          countsTowardUserQuota: true,
+          sizeBytes: 2_000_000,
+          sizeMb: 2.0,
+          originalLocation: "r2_pending",
+          purgeAfter: "2099-01-01T00:00:00.000Z",
+        },
+      ])
+    );
+
+    const first = render(
+      <StudioStoreProvider>
+        <StudioAdminPage />
+      </StudioStoreProvider>
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    fireEvent.click(screen.getByRole("button", { name: /Approvals/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rejected \(/i }));
+    expect(screen.getByText(/Purge scheduled: 01 Jan 2020/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Run Simulated Expiry Purge/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain("1 item(s) marked Purged");
+    });
+
+    first.unmount();
+
+    render(
+      <StudioStoreProvider>
+        <StudioAdminPage />
+      </StudioStoreProvider>
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.click(screen.getByRole("button", { name: /Approvals/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rejected \(/i }));
+
+    expect(screen.getByText("Purged")).toBeTruthy();
+    expect(screen.getByText(/Purge scheduled: 01 Jan 2099/i)).toBeTruthy();
   });
 });

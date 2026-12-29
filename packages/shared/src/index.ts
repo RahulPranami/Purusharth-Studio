@@ -8,3 +8,4 @@ export * from "./mappers";
 export * from "./repository";
 export * from "./mockRepository";
 export * from "./syntheticSqlRepository";
+export * from "./repositoryFactory";
