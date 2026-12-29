@@ -38,7 +38,14 @@
       ],
       "@clerk/expo",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Purusharth Studio to save wedding and event photos to your library.",
+          "savePhotosPermission": "Allow Purusharth Studio to save wedding and event photos to your library."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

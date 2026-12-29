@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { canShareElevatedInvites } from '@purusharth/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -18,21 +19,23 @@ import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
 import { LuxuryQRCard } from '@/components/luxury-qr-card';
 import { colors as tokenColors, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
+import { normalizeToFourRole } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function InviteGuestsQRScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, fonts } = useTheme();
-  const { events } = useStudio();
+  const { events, demoRole } = useStudio();
 
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
-  const [accessTab, setAccessTab] = useState<'guest' | 'full'>('guest');
+  const [accessTab, setAccessTab] = useState<'Guest' | 'Admin'>('Guest');
   const [copiedField, setCopiedField] = useState<'link' | 'code' | null>(null);
   const [presentMode, setPresentMode] = useState(false);
 
-  const canShareFullAccess = event.accessLabel === 'Full Access';
+  const actorRole = normalizeToFourRole(demoRole);
+  const canShareAdminInvite = canShareElevatedInvites(actorRole);
   const inviteLink = `https://purusharth.studio/e/${event.id}`;
-  const qrPayload = `${inviteLink}?code=${event.code}&access=${accessTab}`;
+  const qrPayload = `${inviteLink}?code=${event.code}&role=${accessTab.toLowerCase()}`;
 
   const copyValue = async (value: string, field: 'link' | 'code') => {
     try {
@@ -58,15 +61,15 @@ export default function InviteGuestsQRScreen() {
     }
   };
 
-  const handleSelectFullAccess = () => {
-    if (!canShareFullAccess) {
+  const handleSelectAdminInvite = () => {
+    if (!canShareAdminInvite) {
       Alert.alert(
-        'Full Access Locked',
-        'Only Event Hosts or Purusharth Studio can share Full Access invites.'
+        'Admin Invite Locked',
+        'Only Event Admins or Purusharth Studio staff can share Admin invites.'
       );
       return;
     }
-    setAccessTab('full');
+    setAccessTab('Admin');
   };
 
   return (
@@ -84,17 +87,17 @@ export default function InviteGuestsQRScreen() {
             <StudioLogo size={34} />
           </View>
 
-          {/* Segmented Access Switcher */}
+          {/* Segmented Role Switcher (Guest vs Admin) */}
           <View
             style={[
               styles.segmented,
               { backgroundColor: colors.surfaceLow, borderColor: colors.border },
             ]}>
             <Pressable
-              onPress={() => setAccessTab('guest')}
+              onPress={() => setAccessTab('Guest')}
               style={[
                 styles.segTab,
-                accessTab === 'guest' && [
+                accessTab === 'Guest' && [
                   Shadows.card,
                   { backgroundColor: colors.surface },
                 ],
@@ -103,37 +106,37 @@ export default function InviteGuestsQRScreen() {
                 style={[
                   styles.segText,
                   {
-                    color: accessTab === 'guest' ? colors.ink : colors.inkSecondary,
-                    fontFamily: accessTab === 'guest' ? fonts.bodySemiBold : fonts.bodyMedium,
+                    color: accessTab === 'Guest' ? colors.ink : colors.inkSecondary,
+                    fontFamily: accessTab === 'Guest' ? fonts.bodySemiBold : fonts.bodyMedium,
                   },
                 ]}>
-                Guest Access
+                Guest
               </Text>
             </Pressable>
 
             <Pressable
-              onPress={handleSelectFullAccess}
+              onPress={handleSelectAdminInvite}
               style={[
                 styles.segTab,
-                accessTab === 'full' && [
+                accessTab === 'Admin' && [
                   Shadows.card,
                   { backgroundColor: colors.surface },
                 ],
               ]}>
               <Ionicons
-                name={canShareFullAccess ? 'shield-checkmark-outline' : 'lock-closed-outline'}
+                name={canShareAdminInvite ? 'shield-checkmark-outline' : 'lock-closed-outline'}
                 size={14}
-                color={accessTab === 'full' ? colors.primary : colors.inkSecondary}
+                color={accessTab === 'Admin' ? colors.primary : colors.inkSecondary}
               />
               <Text
                 style={[
                   styles.segText,
                   {
-                    color: accessTab === 'full' ? colors.ink : colors.inkSecondary,
-                    fontFamily: accessTab === 'full' ? fonts.bodySemiBold : fonts.bodyMedium,
+                    color: accessTab === 'Admin' ? colors.ink : colors.inkSecondary,
+                    fontFamily: accessTab === 'Admin' ? fonts.bodySemiBold : fonts.bodyMedium,
                   },
                 ]}>
-                Full Access
+                Admin
               </Text>
             </Pressable>
           </View>
@@ -143,7 +146,7 @@ export default function InviteGuestsQRScreen() {
             value={qrPayload}
             eventTitle={event.title}
             eventCode={event.code}
-            accessLabel={accessTab === 'full' ? 'Full Access' : 'Guest Access'}
+            accessLabel={accessTab}
           />
 
           {/* Primary Actions */}
@@ -185,7 +188,7 @@ export default function InviteGuestsQRScreen() {
             <View style={styles.permHeader}>
               <View style={[styles.permBadge, { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.permBadgeText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
-                  {accessTab === 'full' ? 'FULL FAMILY ACCESS' : 'GUEST PERMISSIONS'}
+                  {accessTab === 'Admin' ? 'EVENT ADMIN INVITE' : 'GUEST PERMISSIONS'}
                 </Text>
               </View>
               <Text style={[styles.permMeta, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
@@ -194,17 +197,17 @@ export default function InviteGuestsQRScreen() {
             </View>
 
             <View style={styles.permList}>
-              {accessTab === 'guest' ? (
+              {accessTab === 'Guest' ? (
                 <>
-                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="AI selfie matching (own photos only)" />
-                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="View Highlights folder" />
-                  <PermissionRow icon="close-circle-outline" color={colors.inkMuted} text="Cannot browse private folders" muted />
+                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Browse event gallery & AI selfie match" />
+                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Favourite & download photos" />
+                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Upload photos for studio approval" />
                 </>
               ) : (
                 <>
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Browse all wedding & ceremony folders" />
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Download high-resolution originals" />
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Upload photos for studio approval" />
+                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Full gallery & participant management" />
+                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Share Admin & Guest invites" />
+                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Delete Guest-uploaded photos" />
                 </>
               )}
             </View>
@@ -308,7 +311,7 @@ export default function InviteGuestsQRScreen() {
               value={qrPayload}
               eventTitle={event.title}
               eventCode={event.code}
-              accessLabel={accessTab === 'full' ? 'Full Access' : 'Guest Access'}
+              accessLabel={accessTab}
               size={252}
               darkMode
             />

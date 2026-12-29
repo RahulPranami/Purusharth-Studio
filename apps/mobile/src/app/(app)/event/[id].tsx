@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
+import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -19,8 +20,9 @@ import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
+import { savePhotosToDevice } from '@/lib/bulk-save';
 
-const FILTERS = ['All Photos', 'Highlights', 'Wedding', 'Engagement'];
+const FILTERS = ['All Photos', 'My Photos', 'Favourites', 'Highlights', 'Wedding', 'Engagement'];
 
 export default function EventGalleryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +33,7 @@ export default function EventGalleryScreen() {
     photos,
     favouriteIds,
     demoRole,
+    downloadOriginal,
     toggleFavourite,
     bulkFavourite,
     bulkAlbumPick,
@@ -45,6 +48,28 @@ export default function EventGalleryScreen() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadCaption, setUploadCaption] = useState('');
   const [uploadCategory, setUploadCategory] = useState('Wedding');
+  const [savingBulk, setSavingBulk] = useState(false);
+  const [submissionsOpen, setSubmissionsOpen] = useState(false);
+  const [queuedUploads, setQueuedUploads] = useState<
+    { id: string; name: string; uri: string; sizeMb: number; status: 'ready' | 'uploading' | 'done' | 'error' }[]
+  >([]);
+  const [uploadingBatch, setUploadingBatch] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
+  const eventSubmissions = useMemo(
+    () =>
+      photos.filter(
+        (p) =>
+          p.eventId === event.id &&
+          (p.countsTowardUserQuota || p.moderationStatus !== 'approved')
+      ),
+    [photos, event.id]
+  );
+
+  const totalQueueSizeMb = useMemo(
+    () => queuedUploads.reduce((sum, item) => sum + item.sizeMb, 0).toFixed(2),
+    [queuedUploads]
+  );
 
   // Strict moderation quarantine: ONLY approved photos appear in the gallery!
   const eventPhotos = useMemo(() => {
@@ -56,9 +81,15 @@ export default function EventGalleryScreen() {
         ? approved
         : photos.filter((p) => p.moderationStatus === 'approved').slice(0, 6);
     const filtered =
-      activeFilter === 'All Photos' ? base : base.filter((p) => p.category === activeFilter);
+      activeFilter === 'All Photos'
+        ? base
+        : activeFilter === 'My Photos'
+          ? base.filter((p) => p.matchedFace)
+          : activeFilter === 'Favourites'
+            ? base.filter((p) => favouriteIds.includes(p.id))
+            : base.filter((p) => p.category === activeFilter);
     return sortNewest ? filtered : [...filtered].reverse();
-  }, [photos, event.id, activeFilter, sortNewest]);
+  }, [photos, event.id, activeFilter, favouriteIds, sortNewest]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, typeof eventPhotos>();
@@ -76,22 +107,86 @@ export default function EventGalleryScreen() {
     );
   };
 
-  const handleUploadSubmit = () => {
+  const handlePickMobilePhotos = async () => {
+    setUploadError('');
+    try {
+      const picked = await File.pickFileAsync({
+        multipleFiles: true,
+        mimeTypes: ['image/*'],
+      });
+      if (picked.canceled || !picked.result?.length) return;
+      const next = picked.result.map((file, idx) => ({
+        id: `mq-${Date.now()}-${idx}`,
+        name: file.name || `Photo ${idx + 1}`,
+        uri: file.uri,
+        sizeMb: Number(((file.size || 1_200_000) / (1024 * 1024)).toFixed(2)),
+        status: 'ready' as const,
+      }));
+      setQueuedUploads((prev) => [...prev, ...next]);
+    } catch {
+      setUploadError('Could not open file picker. You can still submit a caption upload below.');
+    }
+  };
+
+  const handleUploadSubmit = async () => {
     const uploader =
       demoRole === 'owner'
         ? 'Dhaval Kakadiya'
         : demoRole === 'staff'
           ? 'Studio Staff'
           : 'Guest Upload';
-    const created = submitGuestUpload(event.id, uploadCaption, uploadCategory, uploader);
-    setUploadCaption('');
-    setUploadOpen(false);
-    Alert.alert(
-      created.moderationStatus === 'pending' ? 'Sent for Studio Approval' : 'Published to Gallery',
-      created.moderationStatus === 'pending'
-        ? 'Your upload is quarantined safely in Studio Console → Approvals and hidden from guests until approved.'
-        : 'Your photo is now live in the event gallery.'
-    );
+
+    const targets = queuedUploads.filter((q) => q.status === 'ready' || q.status === 'error');
+    if (targets.length === 0) {
+      if (!uploadCaption.trim()) {
+        setUploadError('Select at least one photo or enter a caption.');
+        return;
+      }
+      const created = submitGuestUpload(event.id, uploadCaption, uploadCategory, uploader);
+      setUploadCaption('');
+      setUploadOpen(false);
+      Alert.alert(
+        created.moderationStatus === 'pending' ? 'Sent for Studio Approval' : 'Published to Gallery',
+        created.moderationStatus === 'pending'
+          ? 'Your upload is quarantined safely in Studio Console → Approvals and hidden from guests until approved.'
+          : 'Your photo is now live in the event gallery.'
+      );
+      return;
+    }
+
+    setUploadingBatch(true);
+    setUploadError('');
+    let publishedOrQueued = 0;
+
+    for (const item of targets) {
+      setQueuedUploads((prev) =>
+        prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading' } : q))
+      );
+      try {
+        if (item.sizeMb <= 0) throw new Error('Empty file');
+        submitGuestUpload(event.id, uploadCaption.trim() || item.name, uploadCategory, uploader, {
+          uri: item.uri,
+          sizeMb: item.sizeMb,
+        });
+        publishedOrQueued += 1;
+        setQueuedUploads((prev) =>
+          prev.map((q) => (q.id === item.id ? { ...q, status: 'done' } : q))
+        );
+      } catch {
+        setQueuedUploads((prev) =>
+          prev.map((q) => (q.id === item.id ? { ...q, status: 'error' } : q))
+        );
+      }
+    }
+
+    setUploadingBatch(false);
+    if (publishedOrQueued > 0) {
+      setUploadCaption('');
+      Alert.alert(
+        demoRole === 'client' ? 'Sent for Studio Approval' : 'Upload Complete',
+        `${publishedOrQueued} photo(s) ${demoRole === 'client' ? 'quarantined for approval' : 'processed'}.`
+      );
+    }
   };
 
   if (!event.isPublic && !isSignedIn) {
@@ -267,20 +362,59 @@ export default function EventGalleryScreen() {
               </Pressable>
 
               {isSignedIn && (
-                <Pressable
-                  onPress={() => {
-                    setSelectMode((prev) => !prev);
-                    setSelectedIds([]);
-                  }}>
-                  <Text style={[styles.selectText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
-                    {selectMode ? `Done (${selectedIds.length})` : 'Select'}
-                  </Text>
-                </Pressable>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Pressable onPress={() => setSubmissionsOpen(true)}>
+                    <Text style={{ color: colors.inkSecondary, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>
+                      Submissions ({eventSubmissions.length})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setSelectMode((prev) => !prev);
+                      setSelectedIds([]);
+                    }}>
+                    <Text style={[styles.selectText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
+                      {selectMode ? `Done (${selectedIds.length})` : 'Select'}
+                    </Text>
+                  </Pressable>
+                </View>
               )}
             </View>
 
             {/* Grouped Photo Grids */}
-            {grouped.map(([dateLabel, items]) => (
+            {grouped.length === 0 ? (
+              <View
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  padding: 24,
+                  alignItems: 'center',
+                  gap: 10,
+                }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.ink }}>
+                  No photos in this view
+                </Text>
+                <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.inkSecondary, textAlign: 'center' }}>
+                  Switch back to All Photos or favourite moments from the gallery.
+                </Text>
+                <Pressable
+                  onPress={() => setActiveFilter('All Photos')}
+                  style={{
+                    borderColor: colors.borderStrong,
+                    borderWidth: 1,
+                    borderRadius: 999,
+                    paddingHorizontal: 18,
+                    paddingVertical: 8,
+                  }}>
+                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.primary }}>
+                    Show All Photos
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              grouped.map(([dateLabel, items]) => (
               <View key={dateLabel} style={styles.group}>
                 <View style={styles.groupHeader}>
                   <Text style={[styles.groupTitle, { color: colors.ink, fontFamily: fonts.display }]}>
@@ -339,7 +473,8 @@ export default function EventGalleryScreen() {
                   })}
                 </View>
               </View>
-            ))}
+            ))
+            )}
 
             <View style={styles.footerWrap}>
               <BrandAttribution />
@@ -380,6 +515,34 @@ export default function EventGalleryScreen() {
                 style={styles.bulkBtn}>
                 <Ionicons name="albums" size={16} color="#F8F6F1" />
                 <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium }]}>Album Pick</Text>
+              </Pressable>
+              <Pressable
+                disabled={savingBulk}
+                onPress={async () => {
+                  setSavingBulk(true);
+                  try {
+                    const targets = eventPhotos.filter((p) => selectedIds.includes(p.id));
+                    const res = await savePhotosToDevice(targets, { downloadOriginal });
+                    if (res.status === 'saved') {
+                      setSelectMode(false);
+                      setSelectedIds([]);
+                      Alert.alert('Saved to Photos', res.message);
+                    } else if (res.status === 'permission-denied') {
+                      Alert.alert('Permission Required', res.message);
+                    } else if (res.status === 'cancelled') {
+                      Alert.alert('Cancelled', res.message);
+                    } else {
+                      Alert.alert('Save Failed', res.message);
+                    }
+                  } finally {
+                    setSavingBulk(false);
+                  }
+                }}
+                style={styles.bulkBtn}>
+                <Ionicons name="download-outline" size={16} color="#F8F6F1" />
+                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium }]}>
+                  {savingBulk ? 'Saving...' : 'Save'}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -438,6 +601,42 @@ export default function EventGalleryScreen() {
               </Text>
             </View>
 
+            <Pressable
+              onPress={handlePickMobilePhotos}
+              style={{
+                borderColor: colors.borderStrong,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                backgroundColor: colors.canvas,
+                borderRadius: 14,
+                padding: 14,
+                alignItems: 'center',
+                gap: 4,
+              }}>
+              <Ionicons name="images-outline" size={22} color={colors.primary} />
+              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13.5, color: colors.ink }}>
+                Select Photos
+              </Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 11.5, color: colors.inkSecondary }}>
+                {queuedUploads.length > 0
+                  ? `${queuedUploads.length} selected · ${totalQueueSizeMb} MB`
+                  : 'Tap to choose images with previews'}
+              </Text>
+            </Pressable>
+
+            {queuedUploads.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {queuedUploads.map((item) => (
+                  <View key={item.id} style={{ width: 76, gap: 4 }}>
+                    <Image source={{ uri: item.uri }} style={{ width: 76, height: 76, borderRadius: 10 }} contentFit="cover" />
+                    <Text numberOfLines={1} style={{ fontSize: 10, fontFamily: fonts.bodyMedium, color: item.status === 'error' ? colors.danger : colors.inkSecondary }}>
+                      {item.status === 'done' ? 'Queued' : item.status === 'error' ? 'Failed' : `${item.sizeMb} MB`}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
             <TextInput
               value={uploadCaption}
               onChangeText={setUploadCaption}
@@ -448,6 +647,10 @@ export default function EventGalleryScreen() {
                 { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body },
               ]}
             />
+
+            {uploadError ? (
+              <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{uploadError}</Text>
+            ) : null}
 
             <View style={styles.catPickRow}>
               {['Wedding', 'Highlights', 'Engagement'].map((cat) => (
@@ -475,12 +678,74 @@ export default function EventGalleryScreen() {
             </View>
 
             <Pressable
+              disabled={uploadingBatch}
               onPress={handleUploadSubmit}
-              style={[styles.uploadBtn, { backgroundColor: colors.primary }]}>
+              style={[styles.uploadBtn, { backgroundColor: colors.primary, opacity: uploadingBatch ? 0.65 : 1 }]}>
               <Text style={[styles.uploadBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                {demoRole === 'client' ? 'Submit for Approval' : 'Publish Photo'}
+                {uploadingBatch
+                  ? 'Uploading...'
+                  : demoRole === 'client'
+                    ? 'Submit for Approval'
+                    : 'Publish Photo'}
               </Text>
             </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Submissions Status Modal */}
+      <Modal
+        visible={submissionsOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSubmissionsOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.surface, maxHeight: '80%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.ink, fontFamily: fonts.display }]}>
+                Submissions ({eventSubmissions.length})
+              </Text>
+              <Pressable onPress={() => setSubmissionsOpen(false)}>
+                <Ionicons name="close" size={22} color={colors.ink} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ gap: 10 }}>
+              {eventSubmissions.length === 0 ? (
+                <Text style={{ fontFamily: fonts.body, color: colors.inkSecondary, textAlign: 'center', paddingVertical: 20 }}>
+                  No pending or rejected submissions yet.
+                </Text>
+              ) : (
+                eventSubmissions.map((item) => (
+                  <View
+                    key={item.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 10,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.canvas,
+                    }}>
+                    <Image source={{ uri: item.url }} style={{ width: 48, height: 48, borderRadius: 8 }} contentFit="cover" />
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink }}>
+                        {item.caption}
+                      </Text>
+                      <Text style={{ fontFamily: fonts.body, fontSize: 11.5, color: colors.inkSecondary }}>
+                        {item.moderationStatus.toUpperCase()} · {item.sizeMb} MB
+                      </Text>
+                      {item.moderationStatus === 'rejected' && item.rejectionReason ? (
+                        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.danger }}>
+                          Reason: {item.rejectionReason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
           </View>
         </View>
       </Modal>

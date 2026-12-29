@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { canManageParticipants, type Role } from '@purusharth/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -17,15 +17,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
-import { EventAccessRole } from '@/data/mock-data';
+import { normalizeToFourRole } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
-const ROLES: EventAccessRole[] = ['Guest Access', 'Full Access', 'Event Admin'];
+const ROLES: Role[] = ['Guest', 'Admin', 'Studio Staff', 'Studio Admin'];
 
 export default function ParticipantsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, fonts } = useTheme();
-  const { events, participants, addParticipant, changeParticipantRole } = useStudio();
+  const { events, participants, demoRole, addParticipant, changeParticipantRole } = useStudio();
 
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
   const list = useMemo(
@@ -33,19 +33,22 @@ export default function ParticipantsScreen() {
     [participants, event.id]
   );
 
+  const canManage = canManageParticipants(normalizeToFourRole(demoRole));
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [newRole, setNewRole] = useState<EventAccessRole>('Guest Access');
+  const [newRole, setNewRole] = useState<Role>('Guest');
+  const [formError, setFormError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const editing = participants.find((p) => p.id === editingId) ?? null;
 
   const handleAdd = () => {
     if (!name.trim() || !email.trim()) {
-      Alert.alert('Missing Details', 'Enter both name and email address.');
+      setFormError('Enter both name and email address.');
       return;
     }
+    setFormError('');
     addParticipant(event.id, name, email, newRole);
     setName('');
     setEmail('');
@@ -68,18 +71,33 @@ export default function ParticipantsScreen() {
                 {event.title} · {list.length} guests
               </Text>
             </View>
-            <Pressable
-              onPress={() => setAddOpen(true)}
-              style={[styles.addBtn, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.addBtnText, { fontFamily: fonts.bodySemiBold }]}>+ Guest</Text>
-            </Pressable>
+            {canManage ? (
+              <Pressable
+                onPress={() => setAddOpen(true)}
+                style={[styles.addBtn, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.addBtnText, { fontFamily: fonts.bodySemiBold }]}>+ Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
+          {list.length === 0 ? (
+            <View
+              style={[
+                styles.row,
+                { backgroundColor: colors.surface, borderColor: colors.border, justifyContent: 'center', paddingVertical: 28 },
+              ]}>
+              <Text style={[styles.email, { color: colors.inkSecondary, fontFamily: fonts.bodyMedium }]}>
+                No participants added yet. Share Event Code {event.code}.
+              </Text>
+            </View>
+          ) : (
           <View style={styles.list}>
-            {list.map((person) => (
+            {list.map((person) => {
+              const roleLabel = normalizeToFourRole(person.role);
+              return (
               <Pressable
                 key={person.id}
-                onPress={() => setEditingId(person.id)}
+                onPress={() => canManage && setEditingId(person.id)}
                 style={[styles.row, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Image source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
                 <View style={{ flex: 1, gap: 2 }}>
@@ -87,7 +105,7 @@ export default function ParticipantsScreen() {
                     {person.name}
                   </Text>
                   <Text style={[styles.email, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                    {person.email}
+                    {person.email} · {person.joinedDate === 'Today' ? 'Invited' : 'Active'}
                   </Text>
                 </View>
                 <View
@@ -95,9 +113,9 @@ export default function ParticipantsScreen() {
                     styles.roleBadge,
                     {
                       backgroundColor:
-                        person.role === 'Event Admin'
+                        roleLabel === 'Admin' || roleLabel === 'Studio Admin'
                           ? colors.primarySoft
-                          : person.role === 'Full Access'
+                          : roleLabel === 'Studio Staff'
                             ? colors.successBg
                             : colors.surfaceLow,
                     },
@@ -107,20 +125,22 @@ export default function ParticipantsScreen() {
                       styles.roleText,
                       {
                         color:
-                          person.role === 'Event Admin'
+                          roleLabel === 'Admin' || roleLabel === 'Studio Admin'
                             ? colors.primary
-                            : person.role === 'Full Access'
+                            : roleLabel === 'Studio Staff'
                               ? colors.success
                               : colors.inkSecondary,
                         fontFamily: fonts.bodySemiBold,
                       },
                     ]}>
-                    {person.role}
+                    {roleLabel}
                   </Text>
                 </View>
               </Pressable>
-            ))}
+              );
+            })}
           </View>
+          )}
 
           <View style={styles.footer}>
             <BrandAttribution />
@@ -146,7 +166,7 @@ export default function ParticipantsScreen() {
                   {editing.name} · Changes record in Audit Log
                 </Text>
                 {ROLES.map((r) => {
-                  const active = editing.role === r;
+                  const active = normalizeToFourRole(editing.role) === r;
                   return (
                     <Pressable
                       key={r}
@@ -216,11 +236,16 @@ export default function ParticipantsScreen() {
                       styles.pickText,
                       { color: newRole === r ? '#FFFFFF' : colors.ink, fontFamily: fonts.bodyMedium },
                     ]}>
-                    {r.replace(' Access', '')}
+                    {r}
                   </Text>
                 </Pressable>
               ))}
             </View>
+            {formError ? (
+              <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>
+                {formError}
+              </Text>
+            ) : null}
             <Pressable onPress={handleAdd} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
               <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>Add to Event</Text>
             </Pressable>

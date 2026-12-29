@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { brand, colors, highlightCategories, radius, spacing } from '../../../../packages/tokens/src';
+import { brand, colors, highlightCategories, radius, spacing } from '@purusharth/tokens';
 
 export { brand, colors, highlightCategories, radius, spacing };
 

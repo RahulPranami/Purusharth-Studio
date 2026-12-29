@@ -17,6 +17,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors as tokenColors } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
+import { savePhotosToDevice } from '@/lib/bulk-save';
 
 export default function PhotoLightboxScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,6 +29,7 @@ export default function PhotoLightboxScreen() {
     favouriteIds,
     albumPickIds,
     demoRole,
+    downloadOriginal,
     toggleFavourite,
     toggleAlbumPick,
     deletePhoto,
@@ -192,12 +194,23 @@ export default function PhotoLightboxScreen() {
           </View>
 
           <Pressable
-            onPress={() =>
-              Alert.alert('Download Saved', 'Original HD photo queued for your device gallery.')
-            }
+            onPress={async () => {
+              const res = await savePhotosToDevice([photo], { downloadOriginal });
+              if (res.status === 'saved') {
+                Alert.alert('Saved to Photos', res.message);
+              } else if (res.status === 'permission-denied') {
+                Alert.alert('Permission Required', res.message);
+              } else if (res.status === 'cancelled') {
+                Alert.alert('Cancelled', res.message);
+              } else {
+                Alert.alert('Save Failed', res.message);
+              }
+            }}
             style={styles.downloadBtn}>
             <Ionicons name="download-outline" size={16} color={tokenColors.ink} />
-            <Text style={[styles.downloadText, { fontFamily: fonts.bodySemiBold }]}>Download</Text>
+            <Text style={[styles.downloadText, { fontFamily: fonts.bodySemiBold }]}>
+              {downloadOriginal ? 'HD' : 'Preview'}
+            </Text>
           </Pressable>
         </View>
 

@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
+import { rejectPhotoSchema, summarizeStudioStorage } from '@purusharth/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,9 +19,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
+import { normalizeToFourRole } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
-type ConsoleTab = 'approvals' | 'uploads' | 'users' | 'audit';
+type ConsoleTab = 'overview' | 'approvals' | 'events' | 'uploads' | 'users' | 'audit';
 
 export default function StudioConsoleScreen() {
   const { colors, fonts } = useTheme();
@@ -37,6 +41,7 @@ export default function StudioConsoleScreen() {
     approvePhoto,
     batchApprovePhotos,
     rejectPhoto,
+    batchRejectPhotos,
     updateUserQuota,
     setAutoApproveStaff,
     setEnforceUploadLimits,
@@ -45,8 +50,76 @@ export default function StudioConsoleScreen() {
     simulateQueueTick,
   } = useStudio();
 
-  const [tab, setTab] = useState<ConsoleTab>('approvals');
+  const [tab, setTab] = useState<ConsoleTab>('overview');
+  const [modFilter, setModFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [rejectTargetIds, setRejectTargetIds] = useState<string[] | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventVis, setEventVis] = useState<'all' | 'public' | 'private'>('all');
+  const [userSearch, setUserSearch] = useState('');
+  const [nearQuotaOnly, setNearQuotaOnly] = useState(false);
+
+  const actorRole = normalizeToFourRole(demoRole);
+  const storageSummary = useMemo(
+    () =>
+      summarizeStudioStorage(
+        photos.map((p) => ({
+          countsTowardUserQuota: p.countsTowardUserQuota,
+          moderationStatus: p.moderationStatus,
+          sizeBytes: Math.round(p.sizeMb * 1024 * 1024),
+        }))
+      ),
+    [photos]
+  );
+
+  const filteredEvents = useMemo(() => {
+    const q = eventSearch.trim().toLowerCase();
+    return events.filter((ev) => {
+      const okVis = eventVis === 'all' || (eventVis === 'public' ? Boolean(ev.isPublic) : !ev.isPublic);
+      const okQ = !q || ev.title.toLowerCase().includes(q) || ev.code.toLowerCase().includes(q);
+      return okVis && okQ;
+    });
+  }, [events, eventSearch, eventVis]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return participants.filter((u) => {
+      const near = u.quotaMb ? u.usedMb / u.quotaMb >= 0.8 : false;
+      const okNear = !nearQuotaOnly || near;
+      const okQ = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+      return okNear && okQ;
+    });
+  }, [participants, userSearch, nearQuotaOnly]);
+
   const pendingPhotos = photos.filter((p) => p.moderationStatus === 'pending');
+  const approvedPhotos = photos.filter((p) => p.moderationStatus === 'approved');
+  const rejectedPhotos = photos.filter((p) => p.moderationStatus === 'rejected');
+  const filteredModPhotos =
+    modFilter === 'pending' ? pendingPhotos : modFilter === 'approved' ? approvedPhotos : rejectedPhotos;
+
+  const toggleSelectMod = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleConfirmReject = () => {
+    if (!rejectTargetIds || rejectTargetIds.length === 0) return;
+    const parsed = rejectPhotoSchema.safeParse({ photoId: rejectTargetIds[0], reason: rejectReason });
+    if (!parsed.success) {
+      setRejectError(parsed.error.issues[0]?.message ?? 'Enter a brief rejection reason.');
+      return;
+    }
+    if (rejectTargetIds.length === 1) {
+      rejectPhoto(rejectTargetIds[0], parsed.data.reason);
+    } else {
+      batchRejectPhotos(rejectTargetIds, parsed.data.reason);
+    }
+    setRejectTargetIds(null);
+    setRejectReason('');
+    setRejectError('');
+    setSelectedIds([]);
+  };
 
   if (demoRole === 'client') {
     return (
@@ -85,7 +158,7 @@ export default function StudioConsoleScreen() {
                 Studio Console
               </Text>
               <Text style={[styles.sub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                {demoRole === 'owner' ? 'Owner Admin · Dhaval Kakadiya' : 'Studio Staff'}
+                {actorRole === 'Studio Admin' ? 'Studio Admin · Dhaval Kakadiya' : 'Studio Staff'}
               </Text>
             </View>
           </View>
@@ -100,7 +173,9 @@ export default function StudioConsoleScreen() {
           {/* Tabs */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
             {[
+              { id: 'overview' as const, label: 'Overview' },
               { id: 'approvals' as const, label: `Approvals (${pendingCount})` },
+              { id: 'events' as const, label: `Events (${events.length})` },
               { id: 'uploads' as const, label: 'Live Upload' },
               { id: 'users' as const, label: 'Users & Quotas' },
               { id: 'audit' as const, label: 'Audit Log' },
@@ -125,62 +200,290 @@ export default function StudioConsoleScreen() {
             })}
           </ScrollView>
 
+          {/* TAB 0: OVERVIEW */}
+          {tab === 'overview' && (
+            <View style={styles.section}>
+              <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.rowTitle, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
+                  Personal Uploads (Quota Counted)
+                </Text>
+                <Text style={[styles.kpiVal, { color: colors.ink, fontFamily: fonts.display }]}>
+                  {(storageSummary.personalUploadBytes / (1024 * 1024)).toFixed(1)} MB
+                </Text>
+                <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                  {storageSummary.personalUploadCount} personal photo(s) · Quarantined: {(storageSummary.quarantinedBytes / (1024 * 1024)).toFixed(1)} MB
+                </Text>
+              </View>
+
+              <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.rowTitle, { color: colors.success, fontFamily: fonts.bodySemiBold }]}>
+                  Studio Delivery Storage (Excluded from Guest Quotas)
+                </Text>
+                <Text style={[styles.kpiVal, { color: colors.ink, fontFamily: fonts.display }]}>
+                  {(storageSummary.studioDeliveryBytes / (1024 * 1024)).toFixed(1)} MB
+                </Text>
+                <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                  {storageSummary.studioDeliveryCount} studio-delivered photo(s)
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* TAB 1: UPLOAD APPROVALS */}
           {tab === 'approvals' && (
             <View style={styles.section}>
-              {pendingPhotos.length > 0 && (
-                <Pressable
-                  onPress={() => {
-                    batchApprovePhotos(pendingPhotos.map((p) => p.id));
-                    Alert.alert('Approved', 'All quarantined uploads are now live in their galleries.');
-                  }}
-                  style={[styles.primaryBtn, { backgroundColor: colors.primary }]}>
-                  <Ionicons name="checkmark-done-outline" size={18} color="#FFFFFF" />
-                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                    Approve All ({pendingPhotos.length})
-                  </Text>
-                </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {(
+                  [
+                    { id: 'pending' as const, label: `Pending (${pendingPhotos.length})` },
+                    { id: 'approved' as const, label: `Approved (${approvedPhotos.length})` },
+                    { id: 'rejected' as const, label: `Rejected (${rejectedPhotos.length})` },
+                  ] as const
+                ).map((pill) => (
+                  <Pressable
+                    key={pill.id}
+                    onPress={() => {
+                      setModFilter(pill.id);
+                      setSelectedIds([]);
+                    }}
+                    style={[
+                      styles.tabChip,
+                      {
+                        backgroundColor: modFilter === pill.id ? colors.ink : colors.surface,
+                        borderColor: modFilter === pill.id ? colors.ink : colors.border,
+                      },
+                    ]}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: modFilter === pill.id ? colors.canvas : colors.ink }}>
+                      {pill.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {modFilter === 'pending' && pendingPhotos.length > 0 && (
+                <View style={{ gap: 8 }}>
+                  {selectedIds.length > 0 ? (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Pressable
+                        onPress={() => {
+                          batchApprovePhotos(selectedIds);
+                          setSelectedIds([]);
+                          Alert.alert('Approved', 'Selected uploads are now live.');
+                        }}
+                        style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.success }]}>
+                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                          Approve ({selectedIds.length})
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          setRejectError('');
+                          setRejectReason('');
+                          setRejectTargetIds(selectedIds);
+                        }}
+                        style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.danger }]}>
+                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                          Reject ({selectedIds.length})
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      batchApprovePhotos(pendingPhotos.map((p) => p.id));
+                      setSelectedIds([]);
+                      Alert.alert('Approved', 'All quarantined uploads are now live in their galleries.');
+                    }}
+                    style={[styles.primaryBtn, { backgroundColor: colors.primary }]}>
+                    <Ionicons name="checkmark-done-outline" size={18} color="#FFFFFF" />
+                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                      Approve All ({pendingPhotos.length})
+                    </Text>
+                  </Pressable>
+                </View>
               )}
 
-              {pendingPhotos.length === 0 ? (
+              {filteredModPhotos.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                   <Ionicons name="checkmark-circle-outline" size={28} color={colors.success} />
                   <Text style={[styles.emptyTitle, { color: colors.ink, fontFamily: fonts.display }]}>
-                    Queue is clear
+                    {modFilter === 'pending' ? 'Queue is clear' : `No ${modFilter} submissions`}
                   </Text>
                   <Text style={[styles.emptySub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                    No guest uploads waiting for moderation.
+                    {modFilter === 'pending' ? 'No guest uploads waiting for moderation.' : 'Moderation updates appear here.'}
                   </Text>
                 </View>
               ) : (
-                pendingPhotos.map((photo) => (
-                  <View key={photo.id} style={[styles.approvalCard, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Image source={{ uri: photo.url }} style={styles.approvalImg} contentFit="cover" />
-                    <View style={styles.approvalBody}>
-                      <Text style={[styles.approvalTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
-                        {photo.caption}
-                      </Text>
-                      <Text style={[styles.approvalMeta, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                        {photo.uploadedBy} · {photo.category} · {photo.sizeMb} MB
-                      </Text>
-                      <View style={styles.approvalActions}>
-                        <Pressable
-                          onPress={() => approvePhoto(photo.id)}
-                          style={[styles.miniBtn, { backgroundColor: colors.successBg }]}>
-                          <Text style={[styles.miniBtnText, { color: colors.success, fontFamily: fonts.bodySemiBold }]}>
-                            Approve
+                filteredModPhotos.map((photo) => {
+                  const isSelected = selectedIds.includes(photo.id);
+                  return (
+                    <Pressable
+                      key={photo.id}
+                      onPress={() => modFilter === 'pending' && toggleSelectMod(photo.id)}
+                      style={[
+                        styles.approvalCard,
+                        Shadows.card,
+                        { backgroundColor: colors.surface, borderColor: isSelected ? colors.primary : colors.border },
+                      ]}>
+                      <Image source={{ uri: photo.url }} style={styles.approvalImg} contentFit="cover" />
+                      <View style={styles.approvalBody}>
+                        <Text style={[styles.approvalTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
+                          {photo.caption}
+                        </Text>
+                        <Text style={[styles.approvalMeta, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                          {photo.uploadedBy} · {photo.category} · {photo.sizeMb} MB
+                        </Text>
+                        {photo.moderationStatus === 'rejected' && photo.rejectionReason ? (
+                          <Text style={{ fontSize: 11.5, color: colors.danger, fontFamily: fonts.bodyMedium }}>
+                            Reason: {photo.rejectionReason}
                           </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => rejectPhoto(photo.id, 'Blurry / duplicate')}
-                          style={[styles.miniBtn, { backgroundColor: colors.dangerBg }]}>
-                          <Text style={[styles.miniBtnText, { color: colors.danger, fontFamily: fonts.bodySemiBold }]}>
-                            Reject
-                          </Text>
-                        </Pressable>
+                        ) : null}
+                        {photo.moderationStatus === 'pending' ? (
+                          <View style={styles.approvalActions}>
+                            <Pressable
+                              onPress={() => approvePhoto(photo.id)}
+                              style={[styles.miniBtn, { backgroundColor: colors.successBg }]}>
+                              <Text style={[styles.miniBtnText, { color: colors.success, fontFamily: fonts.bodySemiBold }]}>
+                                Approve
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => {
+                                setRejectError('');
+                                setRejectReason('');
+                                setRejectTargetIds([photo.id]);
+                              }}
+                              style={[styles.miniBtn, { backgroundColor: colors.dangerBg }]}>
+                              <Text style={[styles.miniBtnText, { color: colors.danger, fontFamily: fonts.bodySemiBold }]}>
+                                Reject
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
                       </View>
+                    </Pressable>
+                  );
+                })
+              )}
+            </View>
+          )}
+
+          {/* Rejection Reason Modal */}
+          <Modal
+            visible={Boolean(rejectTargetIds)}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setRejectTargetIds(null)}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.5)', justifyContent: 'flex-end' }}>
+              <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>
+                    Reject {rejectTargetIds?.length ?? 0} Photo(s)
+                  </Text>
+                  <Pressable onPress={() => setRejectTargetIds(null)}>
+                    <Ionicons name="close" size={22} color={colors.ink} />
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {['Blurry / out of focus', 'Duplicate frame', 'Low light / off-topic'].map((preset) => (
+                    <Pressable
+                      key={preset}
+                      onPress={() => {
+                        setRejectReason(preset);
+                        setRejectError('');
+                      }}
+                      style={{ borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.canvas }}>
+                      <Text style={{ fontSize: 11.5, fontFamily: fonts.bodyMedium, color: colors.ink }}>{preset}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <TextInput
+                  value={rejectReason}
+                  onChangeText={(text) => {
+                    setRejectReason(text);
+                    if (rejectError) setRejectError('');
+                  }}
+                  placeholder="Enter rejection reason..."
+                  placeholderTextColor={colors.inkMuted}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.borderStrong,
+                    borderRadius: 12,
+                    padding: 12,
+                    backgroundColor: colors.canvas,
+                    color: colors.ink,
+                    fontFamily: fonts.body,
+                  }}
+                />
+                {rejectError ? (
+                  <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{rejectError}</Text>
+                ) : null}
+                <Pressable
+                  onPress={handleConfirmReject}
+                  style={[styles.primaryBtn, { backgroundColor: colors.danger }]}>
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>Confirm Reject</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
+
+          {/* TAB 1B: EVENTS MANAGEMENT */}
+          {tab === 'events' && (
+            <View style={styles.section}>
+              <TextInput
+                value={eventSearch}
+                onChangeText={setEventSearch}
+                placeholder="Search title or Event Code..."
+                placeholderTextColor={colors.inkMuted}
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  backgroundColor: colors.surface,
+                  color: colors.ink,
+                  fontFamily: fonts.body,
+                }}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['all', 'public', 'private'] as const).map((v) => (
+                  <Pressable
+                    key={v}
+                    onPress={() => setEventVis(v)}
+                    style={[
+                      styles.tabChip,
+                      {
+                        backgroundColor: eventVis === v ? colors.ink : colors.surface,
+                        borderColor: eventVis === v ? colors.ink : colors.border,
+                      },
+                    ]}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: eventVis === v ? colors.canvas : colors.ink }}>
+                      {v === 'all' ? 'All' : v === 'public' ? 'Public' : 'Private'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {filteredEvents.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={[styles.emptyTitle, { color: colors.ink, fontFamily: fonts.display }]}>No matching events</Text>
+                </View>
+              ) : (
+                filteredEvents.map((ev) => (
+                  <Pressable
+                    key={ev.id}
+                    onPress={() => router.push(`/(app)/event/${ev.id}`)}
+                    style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={styles.queueTop}>
+                      <Text style={[styles.rowTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>{ev.title}</Text>
+                      <Text style={{ fontSize: 11, fontFamily: fonts.bodySemiBold, color: ev.isPublic ? colors.primary : colors.inkSecondary }}>
+                        {ev.isPublic ? 'Public' : 'Private'}
+                      </Text>
                     </View>
-                  </View>
+                    <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                      Code: {ev.code} · {ev.category} · {ev.photoCount} photos
+                    </Text>
+                  </Pressable>
                 ))
               )}
             </View>
@@ -296,19 +599,61 @@ export default function StudioConsoleScreen() {
                 </View>
               </View>
 
-              {participants.map((u) => {
+              <TextInput
+                value={userSearch}
+                onChangeText={setUserSearch}
+                placeholder="Search user name or email..."
+                placeholderTextColor={colors.inkMuted}
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  backgroundColor: colors.surface,
+                  color: colors.ink,
+                  fontFamily: fonts.body,
+                }}
+              />
+              <Pressable
+                onPress={() => setNearQuotaOnly((prev) => !prev)}
+                style={[
+                  styles.tabChip,
+                  {
+                    alignSelf: 'flex-start',
+                    backgroundColor: nearQuotaOnly ? colors.warningBg : colors.surface,
+                    borderColor: nearQuotaOnly ? colors.warning : colors.border,
+                  },
+                ]}>
+                <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: nearQuotaOnly ? colors.warning : colors.ink }}>
+                  Near Quota (≥80%)
+                </Text>
+              </Pressable>
+
+              {filteredUsers.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={[styles.emptyTitle, { color: colors.ink, fontFamily: fonts.display }]}>No matching users</Text>
+                </View>
+              ) : (
+              filteredUsers.map((u) => {
                 const ratio = u.quotaMb ? Math.min(1, u.usedMb / u.quotaMb) : 0.1;
                 const nearLimit = u.quotaMb ? ratio >= 0.8 : false;
+                const roleLabel = normalizeToFourRole(u.role);
                 return (
                   <View key={u.id} style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <View style={styles.queueTop}>
                       <Text style={[styles.rowTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
-                        {u.name}
+                        {u.name} ({roleLabel})
                       </Text>
                       <Text style={[styles.quotaLabel, { color: nearLimit ? colors.warning : colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
                         {(u.usedMb / 1024).toFixed(1)} GB / {u.quotaMb ? `${Math.round(u.quotaMb / 1024)} GB` : 'Unlimited'}
                       </Text>
                     </View>
+                    {nearLimit ? (
+                      <Text style={{ fontSize: 11, fontFamily: fonts.bodySemiBold, color: colors.warning }}>
+                        ≥80% quota warning
+                      </Text>
+                    ) : null}
                     <View style={[styles.progressTrack, { backgroundColor: colors.surfaceLow }]}>
                       <View
                         style={[
@@ -320,7 +665,7 @@ export default function StudioConsoleScreen() {
                         ]}
                       />
                     </View>
-                    {demoRole === 'owner' && (
+                    {actorRole === 'Studio Admin' && (
                       <View style={styles.quotaActions}>
                         {[
                           { label: '2 GB', mb: 2048 },
@@ -352,7 +697,8 @@ export default function StudioConsoleScreen() {
                     )}
                   </View>
                 );
-              })}
+              })
+              )}
             </View>
           )}
 

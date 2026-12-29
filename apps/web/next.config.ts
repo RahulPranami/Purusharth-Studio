@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  transpilePackages: ["@purusharth/tokens"],
+  transpilePackages: ["@purusharth/tokens", "@purusharth/shared"],
 };
 
 export default nextConfig;

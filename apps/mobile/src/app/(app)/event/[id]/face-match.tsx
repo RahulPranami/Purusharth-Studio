@@ -1,9 +1,10 @@
 import { useUser } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
+import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandAttribution } from '@/components/brand-mark';
@@ -11,6 +12,7 @@ import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
+import { savePhotosToDevice } from '@/lib/bulk-save';
 
 const MATCH_FILTERS = ['All Matches', 'Wedding', 'Engagement', 'Highlights'];
 
@@ -18,24 +20,79 @@ export default function FaceMatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useUser();
   const { colors, fonts } = useTheme();
-  const { events, faceMatchPhotos, favouriteIds, toggleFavourite } = useStudio();
+  const {
+    events,
+    faceMatchPhotos,
+    favouriteIds,
+    downloadOriginal,
+    faceConsentAccepted,
+    selfiePreviewUri,
+    faceMatchDecisions,
+    eventFaceLabels,
+    setFaceConsentAccepted,
+    setSelfiePreviewUri,
+    confirmFaceMatch,
+    reportIncorrectFaceMatch,
+    setEventFaceLabel,
+    toggleFavourite,
+  } = useStudio();
 
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
   const [activeFilter, setActiveFilter] = useState('All Matches');
   const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [onboardingOpen, setOnboardingOpen] = useState(!faceConsentAccepted);
+  const [consentChecked, setConsentChecked] = useState(faceConsentAccepted);
+  const [consentError, setConsentError] = useState('');
+  const [labelingPhotoId, setLabelingPhotoId] = useState<string | null>(null);
+  const [labelDraft, setLabelDraft] = useState('');
 
   const runRescan = () => {
+    if (!faceConsentAccepted) {
+      setConsentError('');
+      setOnboardingOpen(true);
+      return;
+    }
+    setScanError('');
     setIsScanning(true);
-    setTimeout(() => setIsScanning(false), 1600);
+    setTimeout(() => setIsScanning(false), 1200);
+  };
+
+  const handlePickSelfie = async () => {
+    try {
+      const picked = await File.pickFileAsync({ multipleFiles: false, mimeTypes: ['image/*'] });
+      if (picked.canceled || !picked.result) return;
+      const file = Array.isArray(picked.result) ? picked.result[0] : picked.result;
+      if (file?.uri) setSelfiePreviewUri(file.uri);
+    } catch {
+      setConsentError('Could not open photo picker; using your profile preview.');
+    }
+  };
+
+  const handleStartScan = () => {
+    if (!consentChecked) {
+      setConsentError('Please confirm selfie matching consent to continue.');
+      return;
+    }
+    setConsentError('');
+    setFaceConsentAccepted(true);
+    setOnboardingOpen(false);
+    setIsScanning(true);
+    setTimeout(() => setIsScanning(false), 1200);
   };
 
   const displayName = user?.fullName || user?.firstName || 'Guest';
-  const avatarUrl = user?.imageUrl || event.avatarUrl;
+  const avatarUrl = selfiePreviewUri || user?.imageUrl || event.avatarUrl;
+
+  const visibleMatches = useMemo(
+    () => faceMatchPhotos.filter((p) => faceMatchDecisions[p.id] !== 'reported'),
+    [faceMatchPhotos, faceMatchDecisions]
+  );
 
   const filtered = useMemo(() => {
-    if (activeFilter === 'All Matches') return faceMatchPhotos;
-    return faceMatchPhotos.filter((p) => p.category === activeFilter);
-  }, [faceMatchPhotos, activeFilter]);
+    if (activeFilter === 'All Matches') return visibleMatches;
+    return visibleMatches.filter((p) => p.category === activeFilter);
+  }, [visibleMatches, activeFilter]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
@@ -52,9 +109,9 @@ export default function FaceMatchScreen() {
                 {event.title} · AI Face Match
               </Text>
             </View>
-            <Pressable onPress={runRescan}>
+            <Pressable onPress={() => setOnboardingOpen(true)}>
               <Text style={[styles.retakeText, { fontFamily: fonts.bodyMedium }, { color: colors.primary }]}>
-                {isScanning ? 'Scanning...' : 'Retake Selfie'}
+                {isScanning ? 'Scanning...' : faceConsentAccepted ? 'Retake Selfie' : 'Enroll Selfie'}
               </Text>
             </Pressable>
           </View>
@@ -99,7 +156,7 @@ export default function FaceMatchScreen() {
                   </Text>
                   <View style={[styles.foundPill, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[styles.foundPillText, { fontFamily: fonts.bodySemiBold }, { color: colors.primary }]}>
-                      {faceMatchPhotos.length} Found
+                      {visibleMatches.length} Found
                     </Text>
                   </View>
                 </View>
@@ -138,7 +195,7 @@ export default function FaceMatchScreen() {
                     },
                   ]}>
                   <Text style={[styles.chipText, { fontFamily: fonts.bodyMedium }, { color: active ? '#FFFFFF' : colors.ink }]}>
-                    {f === 'All Matches' ? `All Matches (${faceMatchPhotos.length})` : f}
+                    {f === 'All Matches' ? `All Matches (${visibleMatches.length})` : f}
                   </Text>
                 </Pressable>
               );
@@ -148,12 +205,13 @@ export default function FaceMatchScreen() {
           {/* Actions Row */}
           <View style={styles.actionsRow}>
             <Pressable
-              onPress={() =>
-                Alert.alert('Download Ready', `${filtered.length} matched HD photos queued for saving.`)
-              }
+              onPress={async () => {
+                const res = await savePhotosToDevice(filtered, { downloadOriginal });
+                Alert.alert(res.status === 'saved' ? 'Saved to Photos' : 'Export Notice', res.message);
+              }}
               style={[styles.downloadAllBtn, { backgroundColor: colors.primary }]}>
               <Ionicons name="download-outline" size={17} color="#FFFFFF" />
-              <Text style={[styles.downloadAllText, { fontFamily: fonts.bodyMedium }]}>Download All ({filtered.length})</Text>
+              <Text style={[styles.downloadAllText, { fontFamily: fonts.bodyMedium }]}>Save All ({filtered.length})</Text>
             </Pressable>
 
             <Pressable
@@ -164,6 +222,15 @@ export default function FaceMatchScreen() {
             </Pressable>
           </View>
 
+          {scanError ? (
+            <View style={{ backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: colors.danger, fontSize: 12.5, fontFamily: fonts.bodyMedium, flex: 1 }}>{scanError}</Text>
+              <Pressable onPress={runRescan}>
+                <Text style={{ color: colors.primary, fontSize: 12.5, fontFamily: fonts.bodySemiBold }}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
           {/* Grid or AI Scanning Shimmer Skeleton */}
           {isScanning ? (
             <View style={styles.grid}>
@@ -171,38 +238,145 @@ export default function FaceMatchScreen() {
                 <SkeletonShimmer key={n} style={styles.tile} />
               ))}
             </View>
+          ) : filtered.length === 0 ? (
+            <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 24, alignItems: 'center', gap: 10 }}>
+              <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.ink }}>No matched photos</Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.inkSecondary, textAlign: 'center' }}>
+                Try another filter or retake your selfie in bright daylight.
+              </Text>
+              <Pressable onPress={() => setOnboardingOpen(true)} style={{ borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.primary }}>Update Selfie</Text>
+              </Pressable>
+            </View>
           ) : (
             <View style={styles.grid}>
             {filtered.map((photo) => {
               const isFav = favouriteIds.includes(photo.id);
+              const decision = faceMatchDecisions[photo.id];
+              const customLabel = eventFaceLabels[`${event.id}:${photo.id}`];
               return (
-                <Pressable
-                  key={photo.id}
-                  onPress={() => router.push(`/(app)/photo/${photo.id}`)}
-                  style={styles.tile}>
-                  <Image
-                    source={{ uri: photo.url }}
-                    style={styles.tileImg}
-                    contentFit="cover"
-                    transition={200}
-                  />
+                <View key={photo.id} style={[styles.tile, { height: 'auto', aspectRatio: undefined }]}>
                   <Pressable
-                    onPress={() => toggleFavourite(photo.id)}
-                    style={[
-                      styles.heartBtn,
-                      isFav && { backgroundColor: 'rgba(140, 88, 81, 0.9)' },
-                    ]}>
-                    <Ionicons
-                      name={isFav ? 'heart' : 'heart-outline'}
-                      size={14}
-                      color="#FFFFFF"
+                    onPress={() => router.push(`/(app)/photo/${photo.id}`)}
+                    style={{ width: '100%', aspectRatio: 1 }}>
+                    <Image
+                      source={{ uri: photo.url }}
+                      style={styles.tileImg}
+                      contentFit="cover"
+                      transition={200}
                     />
+                    <Pressable
+                      onPress={() => toggleFavourite(photo.id)}
+                      style={[
+                        styles.heartBtn,
+                        isFav && { backgroundColor: 'rgba(140, 88, 81, 0.9)' },
+                      ]}>
+                      <Ionicons
+                        name={isFav ? 'heart' : 'heart-outline'}
+                        size={14}
+                        color="#FFFFFF"
+                      />
+                    </Pressable>
                   </Pressable>
-                </Pressable>
+                  <View style={{ padding: 6, gap: 4, backgroundColor: colors.surface }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.bodySemiBold, color: colors.ink, flex: 1 }}>
+                        {customLabel || (decision === 'confirmed' ? 'Confirmed' : 'Suggested')}
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          setLabelingPhotoId(photo.id);
+                          setLabelDraft(customLabel ?? '');
+                        }}>
+                        <Text style={{ fontSize: 10, fontFamily: fonts.bodySemiBold, color: colors.primary }}>
+                          {customLabel ? 'Edit' : 'Label'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    {labelingPhotoId === photo.id ? (
+                      <View style={{ flexDirection: 'row', gap: 4 }}>
+                        <TextInput
+                          value={labelDraft}
+                          onChangeText={setLabelDraft}
+                          placeholder="Name"
+                          style={{ flex: 1, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, color: colors.ink }}
+                        />
+                        <Pressable
+                          onPress={() => {
+                            setEventFaceLabel(event.id, photo.id, labelDraft);
+                            setLabelingPhotoId(null);
+                          }}
+                          style={{ backgroundColor: colors.primary, borderRadius: 6, paddingHorizontal: 8, justifyContent: 'center' }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 10, fontFamily: fonts.bodySemiBold }}>Save</Text>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View style={{ flexDirection: 'row', gap: 4 }}>
+                        {decision !== 'confirmed' ? (
+                          <Pressable
+                            onPress={() => confirmFaceMatch(photo.id)}
+                            style={{ flex: 1, backgroundColor: colors.successBg, borderRadius: 6, paddingVertical: 4, alignItems: 'center' }}>
+                            <Text style={{ color: colors.success, fontSize: 10, fontFamily: fonts.bodySemiBold }}>Confirm</Text>
+                          </Pressable>
+                        ) : null}
+                        <Pressable
+                          onPress={() => reportIncorrectFaceMatch(photo.id)}
+                          style={{ flex: 1, backgroundColor: colors.dangerBg, borderRadius: 6, paddingVertical: 4, alignItems: 'center' }}>
+                          <Text style={{ color: colors.danger, fontSize: 10, fontFamily: fonts.bodySemiBold }}>Not Me</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                </View>
               );
             })}
             </View>
           )}
+
+          {/* Selfie Onboarding & Consent Modal */}
+          <Modal visible={onboardingOpen} transparent animationType="slide" onRequestClose={() => setOnboardingOpen(false)}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.52)', justifyContent: 'flex-end' }}>
+              <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 14 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>Find My Photos</Text>
+                  <Pressable onPress={() => setOnboardingOpen(false)}>
+                    <Ionicons name="close" size={22} color={colors.ink} />
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Image source={{ uri: avatarUrl }} style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: colors.surfaceLow }} contentFit="cover" />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Pressable onPress={handlePickSelfie} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.canvas }}>
+                      <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: colors.ink }}>Choose Selfie Photo</Text>
+                    </Pressable>
+                    <Text style={{ fontSize: 11, fontFamily: fonts.body, color: colors.inkSecondary }}>
+                      Good daylight, no sunglasses, one clear face.
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ backgroundColor: colors.surfaceLow, borderRadius: 12, padding: 12 }}>
+                  <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.body, color: colors.inkSecondary }}>
+                    Prototype Consent: Your selfie is used solely to group matching photos in this event. Confirm matches or report incorrect ones anytime.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setConsentChecked((prev) => !prev);
+                    if (consentError) setConsentError('');
+                  }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Ionicons name={consentChecked ? 'checkbox' : 'square-outline'} size={20} color={consentChecked ? colors.primary : colors.inkMuted} />
+                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bodyMedium, color: colors.ink }}>
+                    I consent to use my selfie for photo matching in {event.title}.
+                  </Text>
+                </Pressable>
+                {consentError ? <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{consentError}</Text> : null}
+                <Pressable onPress={handleStartScan} style={{ backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontFamily: fonts.bodySemiBold }}>Scan My Photos</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
 
           {/* Tip Card */}
           <View

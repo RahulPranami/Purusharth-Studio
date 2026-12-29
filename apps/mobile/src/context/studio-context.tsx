@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
+import { eventCodeSchema, isDistinctSelfie, type FaceMatchDecision } from '@purusharth/shared';
 
 import {
   DEFAULT_FONT_THEME_ID,
@@ -32,6 +33,13 @@ const FONT_STORAGE_KEY = 'purusharth_font_theme';
 const THEME_STORAGE_KEY = 'purusharth_gallery_theme';
 const DEMO_ROLE_KEY = 'purusharth_demo_role';
 const FAVORITES_KEY = 'purusharth_favourites';
+const JOINED_EVENTS_KEY = 'purusharth_joined_events';
+const READ_NOTIFS_KEY = 'purusharth_read_notifs';
+const PHOTOS_STORAGE_KEY = 'purusharth_photos_v1';
+const FACE_CONSENT_KEY = 'purusharth_face_consent_v1';
+const FACE_DECISIONS_KEY = 'purusharth_face_decisions_v1';
+const EVENT_FACE_LABELS_KEY = 'purusharth_event_face_labels_v1';
+const FAMILY_FACES_KEY = 'purusharth_family_faces_v1';
 
 async function readPref(key: string): Promise<string | null> {
   try {
@@ -68,6 +76,10 @@ type StudioContextValue = {
   albumPickIds: string[];
   notifications: NotificationItem[];
   familyFaces: FamilyFace[];
+  faceConsentAccepted: boolean;
+  selfiePreviewUri: string | null;
+  faceMatchDecisions: Record<string, FaceMatchDecision>;
+  eventFaceLabels: Record<string, string>;
   participants: EventParticipantWithEvent[];
   auditLogs: AuditLogEntry[];
   uploadQueue: UploadQueueItem[];
@@ -88,16 +100,32 @@ type StudioContextValue = {
   markAllNotificationsRead: () => void;
   markNotificationRead: (id: string) => void;
   toggleFamilyAutoMatch: (id: string) => void;
-  addFamilyFace: (name: string, relation: FamilyFace['relation']) => void;
+  addFamilyFace: (
+    name: string,
+    relation: FamilyFace['relation'],
+    options?: { avatarUrl?: string; selfieSignature?: string }
+  ) => { ok: boolean; error?: string };
+  setFaceConsentAccepted: (value: boolean) => void;
+  setSelfiePreviewUri: (uri: string | null) => void;
+  confirmFaceMatch: (photoId: string) => void;
+  reportIncorrectFaceMatch: (photoId: string) => void;
+  setEventFaceLabel: (eventId: string, photoId: string, label: string) => void;
   joinEventByCode: (code: string) => StudioEvent | null;
-  updateEvent: (id: string, patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'allowGuestUploads' | 'destination'>>) => void;
+  updateEvent: (id: string, patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'allowGuestUploads' | 'destination' | 'isPublic'>>) => void;
   addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => void;
   changeParticipantRole: (participantId: string, role: EventAccessRole) => void;
   updateUserQuota: (participantId: string, quotaMb: number | null) => void;
-  submitGuestUpload: (eventId: string, caption: string, category: string, uploaderName: string) => EventPhoto;
+  submitGuestUpload: (
+    eventId: string,
+    caption: string,
+    category: string,
+    uploaderName: string,
+    options?: { uri?: string; sizeMb?: number }
+  ) => EventPhoto;
   approvePhoto: (photoId: string) => void;
   batchApprovePhotos: (photoIds: string[]) => void;
   rejectPhoto: (photoId: string, reason: string) => void;
+  batchRejectPhotos: (photoIds: string[], reason: string) => void;
   deletePhoto: (photoId: string) => void;
   setDownloadOriginal: (value: boolean) => void;
   setGalleryTheme: (theme: 'light' | 'dark') => void;
@@ -133,15 +161,38 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [enforceUploadLimits, setEnforceUploadLimits] = useState(false);
   const [wifiOnlyUploads, setWifiOnlyUploads] = useState(true);
   const [queuePaused, setQueuePaused] = useState(false);
+  const [faceConsentAccepted, setFaceConsentAcceptedState] = useState(false);
+  const [selfiePreviewUri, setSelfiePreviewUriState] = useState<string | null>(null);
+  const [faceMatchDecisions, setFaceMatchDecisions] = useState<Record<string, FaceMatchDecision>>({});
+  const [eventFaceLabels, setEventFaceLabels] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const [savedFont, savedTheme, savedRole, savedFavs] = await Promise.all([
+      const [
+        savedFont,
+        savedTheme,
+        savedRole,
+        savedFavs,
+        savedJoined,
+        savedReadNotifs,
+        savedPhotos,
+        savedFaceConsent,
+        savedFaceDecisions,
+        savedFaceLabels,
+        savedFamilyFaces,
+      ] = await Promise.all([
         readPref(FONT_STORAGE_KEY),
         readPref(THEME_STORAGE_KEY),
         readPref(DEMO_ROLE_KEY),
         readPref(FAVORITES_KEY),
+        readPref(JOINED_EVENTS_KEY),
+        readPref(READ_NOTIFS_KEY),
+        readPref(PHOTOS_STORAGE_KEY),
+        readPref(FACE_CONSENT_KEY),
+        readPref(FACE_DECISIONS_KEY),
+        readPref(EVENT_FACE_LABELS_KEY),
+        readPref(FAMILY_FACES_KEY),
       ]);
       if (!active) return;
       if (savedFont && FONT_THEMES.some((t) => t.id === savedFont)) {
@@ -159,6 +210,60 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(parsed)) setFavouriteIds(parsed);
         } catch {
           // ignore malformed preference
+        }
+      }
+      if (savedJoined) {
+        try {
+          const parsed = JSON.parse(savedJoined) as StudioEvent[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setEvents((prev) => {
+              const seen = new Set(parsed.map((e) => e.id));
+              return [...parsed, ...prev.filter((e) => !seen.has(e.id))];
+            });
+          }
+        } catch {
+          // ignore malformed joined events
+        }
+      }
+      if (savedReadNotifs) {
+        try {
+          const readIds = new Set(JSON.parse(savedReadNotifs) as string[]);
+          setNotifications((prev) => prev.map((n) => (readIds.has(n.id) ? { ...n, unread: false } : n)));
+        } catch {
+          // ignore malformed read notifs
+        }
+      }
+      if (savedPhotos) {
+        try {
+          const parsed = JSON.parse(savedPhotos) as EventPhoto[];
+          if (Array.isArray(parsed) && parsed.length > 0) setPhotos(parsed);
+        } catch {
+          // ignore malformed photos
+        }
+      }
+      if (savedFaceConsent === 'true') setFaceConsentAcceptedState(true);
+      if (savedFaceDecisions) {
+        try {
+          const parsed = JSON.parse(savedFaceDecisions) as Record<string, FaceMatchDecision>;
+          if (parsed && typeof parsed === 'object') setFaceMatchDecisions(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedFaceLabels) {
+        try {
+          const parsed = JSON.parse(savedFaceLabels) as Record<string, string>;
+          if (parsed && typeof parsed === 'object') setEventFaceLabels(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedFamilyFaces) {
+        try {
+          const parsed = JSON.parse(savedFamilyFaces) as FamilyFace[];
+          if (Array.isArray(parsed) && parsed.length > 0) setFamilyFaces(parsed);
+        } catch {
+          // ignore
         }
       }
 
@@ -278,11 +383,22 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
     const markAllNotificationsRead = () => {
       void cloudApi.markAllNotificationsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+      setNotifications((prev) => {
+        const next = prev.map((n) => ({ ...n, unread: false }));
+        void writePref(READ_NOTIFS_KEY, JSON.stringify(next.map((n) => n.id)));
+        return next;
+      });
     };
 
     const markNotificationRead = (id: string) => {
-      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+      setNotifications((prev) => {
+        const next = prev.map((n) => (n.id === id ? { ...n, unread: false } : n));
+        void writePref(
+          READ_NOTIFS_KEY,
+          JSON.stringify(next.filter((n) => !n.unread).map((n) => n.id))
+        );
+        return next;
+      });
     };
 
     const toggleFamilyAutoMatch = (id: string) => {
@@ -291,26 +407,80 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       );
     };
 
-    const addFamilyFace = (name: string, relation: FamilyFace['relation']) => {
+    const addFamilyFace: StudioContextValue['addFamilyFace'] = (name, relation, options) => {
       const trimmed = name.trim();
-      if (!trimmed) return;
-      setFamilyFaces((prev) => [
-        ...prev,
-        {
-          id: `ff-${Date.now()}`,
-          name: trimmed,
-          relation,
-          matchedPhotos: 0,
-          subtitle: 'Scanning event galleries...',
-          avatarUrl: INITIAL_FAMILY_FACES[1].avatarUrl,
-          autoMatch: true,
-        },
-      ]);
+      if (!trimmed) return { ok: false, error: 'Enter a family member name.' };
+      const existingSigs = familyFaces.map((f) => (f as FamilyFace & { selfieSignature?: string }).selfieSignature);
+      if (!isDistinctSelfie(options?.selfieSignature, existingSigs)) {
+        return {
+          ok: false,
+          error: "This selfie matches an already enrolled face. Please choose a different person's photo.",
+        };
+      }
+      const created: FamilyFace & { selfieSignature?: string } = {
+        id: `ff-${Date.now()}`,
+        name: trimmed,
+        relation,
+        matchedPhotos: 0,
+        subtitle: 'Scanning event galleries...',
+        avatarUrl: options?.avatarUrl || INITIAL_FAMILY_FACES[1].avatarUrl,
+        autoMatch: true,
+        selfieSignature: options?.selfieSignature,
+      };
+      setFamilyFaces((prev) => {
+        const next = [...prev, created];
+        void writePref(FAMILY_FACES_KEY, JSON.stringify(next));
+        return next;
+      });
+      return { ok: true };
+    };
+
+    const setFaceConsentAccepted = (value: boolean) => {
+      setFaceConsentAcceptedState(value);
+      void writePref(FACE_CONSENT_KEY, value ? 'true' : 'false');
+    };
+
+    const setSelfiePreviewUri = (uri: string | null) => {
+      setSelfiePreviewUriState(uri);
+    };
+
+    const confirmFaceMatch = (photoId: string) => {
+      setFaceMatchDecisions((prev) => {
+        const next = { ...prev, [photoId]: 'confirmed' as const };
+        void writePref(FACE_DECISIONS_KEY, JSON.stringify(next));
+        return next;
+      });
+    };
+
+    const reportIncorrectFaceMatch = (photoId: string) => {
+      setFaceMatchDecisions((prev) => {
+        const next = { ...prev, [photoId]: 'reported' as const };
+        void writePref(FACE_DECISIONS_KEY, JSON.stringify(next));
+        return next;
+      });
+      appendLog({
+        action: 'face_match_report',
+        targetType: 'photo',
+        targetId: photoId,
+        summary: `Reported photo ${photoId} as incorrect face match`,
+      });
+    };
+
+    const setEventFaceLabel = (eventId: string, photoId: string, label: string) => {
+      const key = `${eventId}:${photoId}`;
+      setEventFaceLabels((prev) => {
+        const next = { ...prev };
+        if (label.trim()) next[key] = label.trim();
+        else delete next[key];
+        void writePref(EVENT_FACE_LABELS_KEY, JSON.stringify(next));
+        return next;
+      });
     };
 
     const joinEventByCode = (rawCode: string): StudioEvent | null => {
-      const normalized = rawCode.trim().toUpperCase();
-      if (!normalized || normalized.length < 4) return null;
+      const parsed = eventCodeSchema.safeParse(rawCode);
+      if (!parsed.success) return null;
+      const normalized = parsed.data;
       void cloudApi.joinEvent(normalized);
       const existing = events.find((e) => e.code.toUpperCase() === normalized);
       if (existing) return existing;
@@ -323,7 +493,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               code: normalized,
               title: normalized === 'OXSUB0' ? 'Vidhi & Raj' : `Event ${normalized}`,
             };
-      setEvents((prev) => [newEvent, ...prev]);
+      setEvents((prev) => {
+        const next = [newEvent, ...prev];
+        void readPref(JOINED_EVENTS_KEY).then((raw) => {
+          try {
+            const existingJoined = raw ? (JSON.parse(raw) as StudioEvent[]) : [];
+            void writePref(JOINED_EVENTS_KEY, JSON.stringify([newEvent, ...existingJoined]));
+          } catch {
+            void writePref(JOINED_EVENTS_KEY, JSON.stringify([newEvent]));
+          }
+        });
+        return next;
+      });
       return newEvent;
     };
 
@@ -397,22 +578,27 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       eventId,
       caption,
       category,
-      uploaderName
+      uploaderName,
+      options
     ) => {
       const shouldAutoApprove = demoRole === 'owner' || (demoRole === 'staff' && autoApproveStaff);
       const newPhoto: EventPhoto = {
-        id: `up-${Date.now()}`,
+        id: `up-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         eventId,
-        url: INITIAL_PHOTOS[0].url,
+        url: options?.uri || INITIAL_PHOTOS[0].url,
         caption: caption.trim() || 'Uploaded Moment',
         category,
         dateGroup: 'Today',
         moderationStatus: shouldAutoApprove ? 'approved' : 'pending',
         uploadedBy: uploaderName,
         countsTowardUserQuota: !shouldAutoApprove,
-        sizeMb: 4.2,
+        sizeMb: options?.sizeMb ?? 4.2,
       };
-      setPhotos((prev) => [newPhoto, ...prev]);
+      setPhotos((prev) => {
+        const next = [newPhoto, ...prev];
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
       void cloudApi.uploadPhoto({ eventId, caption: newPhoto.caption, category }, demoRole);
       appendLog({
         action: 'upload',
@@ -428,9 +614,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const approvePhoto = (photoId: string) => {
       void cloudApi.approvePhoto(photoId, demoRole);
       const target = photos.find((p) => p.id === photoId);
-      setPhotos((prev) =>
-        prev.map((p) => (p.id === photoId ? { ...p, moderationStatus: 'approved', rejectionReason: undefined } : p))
-      );
+      setPhotos((prev) => {
+        const next = prev.map((p) =>
+          p.id === photoId ? { ...p, moderationStatus: 'approved' as const, rejectionReason: undefined } : p
+        );
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
       if (target) {
         appendLog({
           action: 'approve',
@@ -443,13 +633,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
     const batchApprovePhotos = (photoIds: string[]) => {
       void cloudApi.batchApprove(demoRole);
-      setPhotos((prev) =>
-        prev.map((p) =>
+      setPhotos((prev) => {
+        const next = prev.map((p) =>
           photoIds.includes(p.id)
-            ? { ...p, moderationStatus: 'approved', rejectionReason: undefined }
+            ? { ...p, moderationStatus: 'approved' as const, rejectionReason: undefined }
             : p
-        )
-      );
+        );
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
       appendLog({
         action: 'approve',
         targetType: 'photo',
@@ -461,11 +653,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const rejectPhoto = (photoId: string, reason: string) => {
       void cloudApi.rejectPhoto(photoId, reason, demoRole);
       const target = photos.find((p) => p.id === photoId);
-      setPhotos((prev) =>
-        prev.map((p) =>
-          p.id === photoId ? { ...p, moderationStatus: 'rejected', rejectionReason: reason } : p
-        )
-      );
+      setPhotos((prev) => {
+        const next = prev.map((p) =>
+          p.id === photoId ? { ...p, moderationStatus: 'rejected' as const, rejectionReason: reason } : p
+        );
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
       if (target) {
         appendLog({
           action: 'reject',
@@ -474,6 +668,24 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           summary: `Rejected "${target.caption}" (${reason})`,
         });
       }
+    };
+
+    const batchRejectPhotos = (photoIds: string[], reason: string) => {
+      setPhotos((prev) => {
+        const next = prev.map((p) =>
+          photoIds.includes(p.id)
+            ? { ...p, moderationStatus: 'rejected' as const, rejectionReason: reason }
+            : p
+        );
+        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      appendLog({
+        action: 'reject',
+        targetType: 'photo',
+        targetId: photoIds.join(','),
+        summary: `Batch rejected ${photoIds.length} uploads (${reason})`,
+      });
     };
 
     const deletePhoto = (photoId: string) => {
@@ -529,6 +741,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       albumPickIds,
       notifications,
       familyFaces,
+      faceConsentAccepted,
+      selfiePreviewUri,
+      faceMatchDecisions,
+      eventFaceLabels,
       participants,
       auditLogs,
       uploadQueue,
@@ -550,6 +766,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       markNotificationRead,
       toggleFamilyAutoMatch,
       addFamilyFace,
+      setFaceConsentAccepted,
+      setSelfiePreviewUri,
+      confirmFaceMatch,
+      reportIncorrectFaceMatch,
+      setEventFaceLabel,
       joinEventByCode,
       updateEvent,
       addParticipant,
@@ -559,6 +780,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       approvePhoto,
       batchApprovePhotos,
       rejectPhoto,
+      batchRejectPhotos,
       deletePhoto,
       setDownloadOriginal,
       setGalleryTheme,
@@ -576,6 +798,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     favouriteIds,
     albumPickIds,
     notifications,
+    faceConsentAccepted,
+    selfiePreviewUri,
+    faceMatchDecisions,
+    eventFaceLabels,
     familyFaces,
     participants,
     auditLogs,

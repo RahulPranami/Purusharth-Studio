@@ -42,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   ].join(" ");
 
   return (
-    <html lang="en" data-font="bricolage" data-theme="light" className={`${fontVars} h-full`}>
+    <html lang="en" data-font="instrument" data-theme="light" className={`${fontVars} h-full`}>
       <body className="min-h-full">
         <ClerkProvider
           appearance={{

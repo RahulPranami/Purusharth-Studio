@@ -1,7 +1,8 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { Grid2X2, List, Lock, QrCode, Search, Sparkles, X } from "lucide-react";
+import { eventCodeSchema } from "@purusharth/shared";
+import { Check, Grid2X2, List, Lock, QrCode, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuxuryQR } from "@/components/luxury-qr";
@@ -19,6 +20,7 @@ export default function HomePage() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [codeInput, setCodeInput] = useState("KANKU9");
   const [joinError, setJoinError] = useState("");
+  const [joinToast, setJoinToast] = useState("");
   const [qrEvent, setQrEvent] = useState<WebEvent | null>(null);
 
   const publicEvents = useMemo(() => events.filter((e) => e.isPublic), [events]);
@@ -36,19 +38,43 @@ export default function HomePage() {
     });
   }, [events, category, query, isSignedIn]);
 
-  if (!isLoaded || !isSignedIn) {
+  if (!isLoaded) {
+    return (
+      <div className="space-y-8" aria-busy="true" aria-label="Loading galleries">
+        <div className="ps-shimmer h-12 w-64 rounded-2xl" style={{ backgroundColor: "var(--ps-surface-low)" }} />
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((item) => (
+            <div
+              key={item}
+              className="ps-shimmer h-80 rounded-2xl border"
+              style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
     return <PublicLanding events={publicEvents} />;
   }
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
-    const joined = joinEventByCode(codeInput);
+    const parsed = eventCodeSchema.safeParse(codeInput);
+    if (!parsed.success) {
+      setJoinError(parsed.error.issues[0]?.message ?? "Enter a valid 4–8 character Event Code (e.g. KANKU9).");
+      return;
+    }
+    const joined = joinEventByCode(parsed.data);
     if (!joined) {
       setJoinError("Enter a valid 4–8 character Event Code (e.g. KANKU9).");
       return;
     }
     setJoinError("");
     setJoinOpen(false);
+    setJoinToast(`Joined "${joined.title}" (${joined.code})`);
+    setTimeout(() => setJoinToast(""), 4000);
   };
 
   return (
@@ -152,7 +178,49 @@ export default function HomePage() {
       </div>
       )}
 
+      {joinToast && (
+        <div
+          role="status"
+          className="flex items-center justify-between rounded-2xl border px-4 py-3 text-sm font-medium"
+          style={{
+            backgroundColor: "var(--ps-success-bg)",
+            borderColor: "var(--ps-border)",
+            color: "var(--ps-success)",
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <Check className="h-4 w-4" />
+            {joinToast}
+          </span>
+          <button type="button" onClick={() => setJoinToast("")} aria-label="Dismiss notice">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Events Grid/List */}
+      {filtered.length === 0 ? (
+        <div
+          className="rounded-3xl border p-12 text-center"
+          style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+        >
+          <p className="font-display text-2xl">No matching galleries</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+            Try clearing your search or category filter, or join an event with an Event Code.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setCategory("All");
+              setQuery("");
+            }}
+            className="mt-4 rounded-full border px-5 py-2 text-xs font-semibold transition hover:opacity-80"
+            style={{ borderColor: "var(--ps-border-strong)", color: "var(--ps-primary)" }}
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
       <div className={view === "grid" ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}>
         {filtered.map((event) => (
           <article
@@ -266,6 +334,7 @@ export default function HomePage() {
           </article>
         ))}
       </div>
+      )}
 
       {/* Join Modal */}
       {joinOpen && (
@@ -282,14 +351,34 @@ export default function HomePage() {
             <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
               Enter the 6-character Event Code shared by the couple or Purusharth Studio.
             </p>
+            <div className="flex items-center justify-between">
+              <label htmlFor="join-code-input" className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--ps-ink-secondary)" }}>
+                Event Code
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setCodeInput("KANKU9");
+                  setJoinError("");
+                }}
+                className="text-xs font-semibold"
+                style={{ color: "var(--ps-primary)" }}
+              >
+                Sample: KANKU9
+              </button>
+            </div>
             <input
+              id="join-code-input"
               value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setCodeInput(e.target.value.toUpperCase());
+                if (joinError) setJoinError("");
+              }}
               placeholder="OXSUB0"
               className="w-full rounded-xl border px-4 py-3 font-mono text-lg font-bold tracking-[0.26em] outline-none"
               style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
             />
-            {joinError && <p className="text-xs font-medium" style={{ color: "var(--ps-danger)" }}>{joinError}</p>}
+            {joinError && <p role="alert" className="text-xs font-medium" style={{ color: "var(--ps-danger)" }}>{joinError}</p>}
             <button
               type="submit"
               className="w-full rounded-xl py-3 text-sm font-semibold text-white"

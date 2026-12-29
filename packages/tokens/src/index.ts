@@ -74,3 +74,63 @@ export const highlightCategories = [
 ] as const;
 
 export type HighlightCategory = (typeof highlightCategories)[number];
+
+export type TypographyThemeId =
+  | "quiet-luxury"
+  | "romantic-warm"
+  | "modern-studio"
+  | "classic-heritage";
+
+export type LegacyFontThemeId = "instrument" | "fraunces" | "bricolage" | "playfair";
+
+export interface TypographyTheme {
+  id: TypographyThemeId;
+  legacyId: LegacyFontThemeId;
+  label: string;
+  displayFont: string;
+  bodyFont: string;
+  fallbackFont: string;
+  vibe: string;
+}
+
+export const DEFAULT_TYPOGRAPHY_THEME_ID: TypographyThemeId = "quiet-luxury";
+
+export const typographyThemes: readonly TypographyTheme[] = [
+  {
+    id: "quiet-luxury",
+    legacyId: "instrument",
+    label: "Quiet Luxury",
+    displayFont: "Instrument Serif",
+    bodyFont: "DM Sans",
+    fallbackFont: "Noto Sans Gujarati",
+    vibe: "Contemporary editorial luxury",
+  },
+  {
+    id: "romantic-warm",
+    legacyId: "fraunces",
+    label: "Romantic Warm",
+    displayFont: "Fraunces",
+    bodyFont: "Manrope",
+    fallbackFont: "Noto Sans Gujarati",
+    vibe: "Soft, warm, couple-focused",
+  },
+  {
+    id: "modern-studio",
+    legacyId: "bricolage",
+    label: "Modern Studio",
+    displayFont: "Bricolage Grotesque",
+    bodyFont: "DM Sans",
+    fallbackFont: "Noto Sans Gujarati",
+    vibe: "Fresh modern consumer app",
+  },
+  {
+    id: "classic-heritage",
+    legacyId: "playfair",
+    label: "Classic Heritage",
+    displayFont: "Playfair Display",
+    bodyFont: "Lato",
+    fallbackFont: "Noto Sans Gujarati",
+    vibe: "Timeless traditional elegance",
+  },
+] as const;
+

@@ -1,11 +1,20 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { eventCodeSchema, isDistinctSelfie, type FaceMatchDecision, type Role } from "@purusharth/shared";
+import { loadPhotoBlobUrl, savePhotoBlob } from "@/lib/photo-blob-store";
 
 export type FontThemeId = "bricolage" | "instrument" | "fraunces" | "playfair";
 export type DemoRole = "owner" | "staff" | "client";
-export type EventAccessRole = "Guest Access" | "Full Access" | "Event Admin";
+export type EventAccessRole = Role | "Guest Access" | "Full Access" | "Event Admin";
 export type ModerationStatus = "approved" | "pending" | "rejected";
+
+export function normalizeToFourRole(role: DemoRole | EventAccessRole): Role {
+  if (role === "owner" || role === "Studio Admin") return "Studio Admin";
+  if (role === "staff" || role === "Studio Staff") return "Studio Staff";
+  if (role === "Admin" || role === "Event Admin") return "Admin";
+  return "Guest";
+}
 
 export const WEB_FONT_THEMES: Array<{ id: FontThemeId; label: string }> = [
   { id: "bricolage", label: "Bricolage Grotesque + DM Sans" },
@@ -34,11 +43,15 @@ export type WebPhoto = {
   id: string;
   eventId: string;
   url: string;
+  blobStorageKey?: string;
+  previewUrl?: string;
+  originalUrl?: string;
   caption: string;
   category: string;
   dateGroup: string;
   matchedFace?: boolean;
   moderationStatus: ModerationStatus;
+  rejectionReason?: string;
   uploadedBy: string;
   countsTowardUserQuota: boolean;
   sizeMb: number;
@@ -50,6 +63,7 @@ export type WebParticipant = {
   name: string;
   email: string;
   role: EventAccessRole;
+  inviteStatus?: "Active" | "Invited";
   usedMb: number;
   quotaMb: number | null;
 };
@@ -78,6 +92,7 @@ export type WebFamilyFace = {
   matchedPhotos: number;
   avatarUrl: string;
   autoMatch: boolean;
+  selfieSignature?: string;
 };
 
 export type WebCloseFriend = {
@@ -149,7 +164,7 @@ const SEED_EVENTS: WebEvent[] = [
   },
 ];
 
-const SEED_PHOTOS: WebPhoto[] = [
+export const SEED_PHOTOS: WebPhoto[] = [
   { id: "p1", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuCWTtr3CEna41pmbOxnSUkXQthEuepvmXi7yy7KisEnvgx-aZsiJQ7C_zhCnSQnlOMH_HxpXAeaYmx1KNGqrrLiRg1vqTnvR3u8kba5_o6Wevg5OKXTkpHF7cYRk92yHekhUDKp5kIUxYdWKtmPF0SB-r43cHzPgbzodrdwyOa90Json6k7iNcPoVUMApupM3P9M2OxYxPdRswpC1aG_Z5i5cBv3WMVHh-czuKUsh8yGUhDLPqjoU9eSWSgdxGTHA", caption: "Sacred Mandap", category: "Wedding", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
   { id: "p2", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuDut48-ftGvi0Osp5KO9snGVXu6Gu1d7f4_yn7wUeu61up6fMFtHTBC-1iQ_amfIfJ65fkMU-8y02hwpFs2B0dGCr52JOiUnoRop8G1Nk2UnEjMdmzvF-S7oIiKZBsSjJiksNWBZ1sLl3GilLHc7dzCF6xMtcbNeyFqcA1p-rqqpj1J48l_QVBIJJvI57kTmtDtKsBkcsxlyFgl0dEfjrjgC2S8MsGmOY-insRVryJ0DnHman4gUGKTF0GlKyut9g", caption: "Bridal Golden Veil", category: "Highlights", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
   { id: "p3", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBTXDJJmK_wKF9zSdL79CakRr-EI7s4pFtFf_0LYRkm80hkT4dPs4prq8U51J2ixVUUuB9IIEmqVZuoF0tCX1Inu75MRkOz57L78XvY52IS5n5-kzsmhzAAiGddL9W7Ctb9ZqN8x530rWK_LQE8bl7j_gdv7rQzg9CzXtdgLPc74wYqVWYfG6L53TR_2AzcxU4IVUMcaxPTvydBlzOKeufhSMG8y0lfrDgrqsq5ju0F3iYntFvq6w_sFON6MjHwUA", caption: "Twilight Vows", category: "Wedding", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.5 },
@@ -166,9 +181,9 @@ const SEED_PHOTOS: WebPhoto[] = [
 ];
 
 const SEED_PARTICIPANTS: WebParticipant[] = [
-  { id: "u1", eventId: "vidhi-raj", name: "Vidhi Patel", email: "vidhi.patel@gmail.com", role: "Event Admin", usedMb: 1240, quotaMb: 5120 },
-  { id: "u2", eventId: "vidhi-raj", name: "Jisha Shah", email: "jisha.shah@gmail.com", role: "Guest Access", usedMb: 1740, quotaMb: 2048 },
-  { id: "u3", eventId: "vidhi-raj", name: "Rohan Mehta", email: "rohan.mehta@gmail.com", role: "Full Access", usedMb: 860, quotaMb: 5120 },
+  { id: "u1", eventId: "vidhi-raj", name: "Vidhi Patel", email: "vidhi.patel@gmail.com", role: "Admin", inviteStatus: "Active", usedMb: 1240, quotaMb: 2048 },
+  { id: "u2", eventId: "vidhi-raj", name: "Jisha Shah", email: "jisha.shah@gmail.com", role: "Guest", inviteStatus: "Active", usedMb: 1740, quotaMb: 2048 },
+  { id: "u3", eventId: "vidhi-raj", name: "Rohan Mehta", email: "rohan.mehta@gmail.com", role: "Guest", inviteStatus: "Invited", usedMb: 860, quotaMb: 2048 },
 ];
 
 const SEED_NOTIFS: WebNotification[] = [
@@ -220,11 +235,16 @@ type StoreValue = {
   events: WebEvent[];
   photos: WebPhoto[];
   favouriteIds: string[];
+  albumPickIds: string[];
   participants: WebParticipant[];
   notifications: WebNotification[];
   auditLogs: WebAuditLog[];
   familyFaces: WebFamilyFace[];
   closeFriends: WebCloseFriend[];
+  faceConsentAccepted: boolean;
+  selfiePreviewUrl: string | null;
+  faceMatchDecisions: Record<string, FaceMatchDecision>;
+  eventFaceLabels: Record<string, string>;
   fontTheme: FontThemeId;
   colorTheme: "light" | "dark";
   demoRole: DemoRole;
@@ -239,20 +259,34 @@ type StoreValue = {
   setDownloadOriginal: (v: boolean) => void;
   setAutoApproveStaff: (v: boolean) => void;
   setEnforceUploadLimits: (v: boolean) => void;
-  addFamilyFace: (name: string, relation: WebFamilyFace["relation"]) => void;
+  setFaceConsentAccepted: (v: boolean) => void;
+  setSelfiePreviewUrl: (url: string | null) => void;
+  confirmFaceMatch: (photoId: string) => void;
+  reportIncorrectFaceMatch: (photoId: string) => void;
+  setEventFaceLabel: (eventId: string, photoId: string, label: string) => void;
+  addFamilyFace: (
+    name: string,
+    relation: WebFamilyFace["relation"],
+    options?: { avatarUrl?: string; selfieSignature?: string }
+  ) => { ok: boolean; error?: string };
   toggleFamilyAutoMatch: (id: string) => void;
   removeFamilyFace: (id: string) => void;
   toggleFavourite: (id: string) => void;
+  bulkFavourite: (ids: string[]) => void;
+  toggleAlbumPick: (id: string) => void;
+  bulkAlbumPick: (ids: string[]) => void;
   joinEventByCode: (code: string) => WebEvent | null;
   createEvent: (input: { title: string; date: string; category: string; isPublic: boolean }) => WebEvent;
-  updateEvent: (id: string, patch: Partial<Pick<WebEvent, "title" | "date" | "allowGuestUploads" | "destination" | "isPublic">>) => void;
+  updateEvent: (id: string, patch: Partial<Pick<WebEvent, "title" | "date" | "coverUrl" | "allowGuestUploads" | "destination" | "isPublic">>) => void;
   addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => void;
+  markNotificationRead: (id: string) => void;
   markAllRead: () => void;
   submitUpload: (eventId: string, caption: string, category: string) => WebPhoto;
   uploadRealPhoto: (eventId: string, file: File, caption: string, category: string) => Promise<WebPhoto>;
   approvePhoto: (id: string) => void;
-  batchApprove: () => void;
+  batchApprove: (ids?: string[]) => void;
   rejectPhoto: (id: string, reason: string) => void;
+  batchReject: (ids: string[], reason: string) => void;
   changeRole: (participantId: string, role: EventAccessRole) => void;
   changeQuota: (participantId: string, quotaMb: number | null) => void;
 };
@@ -283,6 +317,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
   const [events, setEvents] = useState<WebEvent[]>(SEED_EVENTS);
   const [photos, setPhotos] = useState<WebPhoto[]>(SEED_PHOTOS);
   const [favouriteIds, setFavouriteIds] = useState<string[]>(["p1", "p3"]);
+  const [albumPickIds, setAlbumPickIds] = useState<string[]>(["p1"]);
   const [participants, setParticipants] = useState<WebParticipant[]>(SEED_PARTICIPANTS);
   const [notifications, setNotifications] = useState<WebNotification[]>(SEED_NOTIFS);
   const [auditLogs, setAuditLogs] = useState<WebAuditLog[]>(SEED_LOGS);
@@ -294,24 +329,159 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
   const [downloadOriginal, setDownloadOriginal] = useState(true);
   const [autoApproveStaff, setAutoApproveStaff] = useState(true);
   const [enforceUploadLimits, setEnforceUploadLimits] = useState(false);
+  const [faceConsentAccepted, setFaceConsentAcceptedState] = useState(false);
+  const [selfiePreviewUrl, setSelfiePreviewUrlState] = useState<string | null>(null);
+  const [faceMatchDecisions, setFaceMatchDecisions] = useState<Record<string, FaceMatchDecision>>({});
+  const [eventFaceLabels, setEventFaceLabels] = useState<Record<string, string>>({});
+  const objectUrlsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const savedFont = window.localStorage.getItem("ps_font_theme") as FontThemeId | null;
-    const savedTheme = window.localStorage.getItem("ps_color_theme") as "light" | "dark" | null;
-    const savedFavs = window.localStorage.getItem("ps_favs");
-    if (savedFont && WEB_FONT_THEMES.some((f) => f.id === savedFont)) setFontThemeState(savedFont);
-    if (savedTheme === "light" || savedTheme === "dark") setColorThemeState(savedTheme);
-    if (savedFavs) {
-      try {
-        const parsed = JSON.parse(savedFavs);
-        if (Array.isArray(parsed)) setFavouriteIds(parsed);
-      } catch {
-        // ignore
+    const urls = objectUrlsRef.current;
+    return () => {
+      for (const u of urls) {
+        URL.revokeObjectURL(u);
       }
-    }
+      urls.clear();
+    };
+  }, []);
 
+  useEffect(() => {
     let alive = true;
     (async () => {
+      await Promise.resolve();
+      if (!alive) return;
+      const savedFont = window.localStorage.getItem("ps_font_theme") as FontThemeId | null;
+      const savedTheme = window.localStorage.getItem("ps_color_theme") as "light" | "dark" | null;
+      const savedFavs = window.localStorage.getItem("ps_favs");
+      const savedPicks = window.localStorage.getItem("ps_album_picks");
+      const savedJoined = window.localStorage.getItem("ps_joined_events");
+      const savedReadNotifs = window.localStorage.getItem("ps_read_notifs");
+      const savedPhotos = window.localStorage.getItem("ps_photos_v1");
+      const savedFaceConsent = window.localStorage.getItem("ps_face_consent_v1");
+      const savedFaceDecisions = window.localStorage.getItem("ps_face_decisions_v1");
+      const savedFaceLabels = window.localStorage.getItem("ps_event_face_labels_v1");
+      const savedFamilyFaces = window.localStorage.getItem("ps_family_faces_v1");
+      const savedParticipants = window.localStorage.getItem("ps_participants_v1");
+      const savedAuditLogs = window.localStorage.getItem("ps_audit_logs_v1");
+      const savedPolicies = window.localStorage.getItem("ps_policies_v1");
+      if (savedFont && WEB_FONT_THEMES.some((f) => f.id === savedFont)) setFontThemeState(savedFont);
+      if (savedTheme === "light" || savedTheme === "dark") setColorThemeState(savedTheme);
+      if (savedFavs) {
+        try {
+          const parsed = JSON.parse(savedFavs);
+          if (Array.isArray(parsed)) setFavouriteIds(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedPicks) {
+        try {
+          const parsed = JSON.parse(savedPicks);
+          if (Array.isArray(parsed)) setAlbumPickIds(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedJoined) {
+        try {
+          const parsed = JSON.parse(savedJoined) as WebEvent[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setEvents((prev) => {
+              const seen = new Set(parsed.map((e) => e.id));
+              return [...parsed, ...prev.filter((e) => !seen.has(e.id))];
+            });
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (savedReadNotifs) {
+        try {
+          const readIds = new Set(JSON.parse(savedReadNotifs) as string[]);
+          setNotifications((prev) => prev.map((n) => (readIds.has(n.id) ? { ...n, unread: false } : n)));
+        } catch {
+          // ignore
+        }
+      }
+      if (savedFaceConsent === "true") {
+        setFaceConsentAcceptedState(true);
+      }
+      if (savedFaceDecisions) {
+        try {
+          const parsed = JSON.parse(savedFaceDecisions) as Record<string, FaceMatchDecision>;
+          if (parsed && typeof parsed === "object") setFaceMatchDecisions(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedFaceLabels) {
+        try {
+          const parsed = JSON.parse(savedFaceLabels) as Record<string, string>;
+          if (parsed && typeof parsed === "object") setEventFaceLabels(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedFamilyFaces) {
+        try {
+          const parsed = JSON.parse(savedFamilyFaces) as WebFamilyFace[];
+          if (Array.isArray(parsed) && parsed.length > 0) setFamilyFaces(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedParticipants) {
+        try {
+          const parsed = JSON.parse(savedParticipants) as WebParticipant[];
+          if (Array.isArray(parsed) && parsed.length > 0) setParticipants(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedAuditLogs) {
+        try {
+          const parsed = JSON.parse(savedAuditLogs) as WebAuditLog[];
+          if (Array.isArray(parsed) && parsed.length > 0) setAuditLogs(parsed);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedPolicies) {
+        try {
+          const parsed = JSON.parse(savedPolicies) as { autoApproveStaff?: boolean; enforceUploadLimits?: boolean };
+          if (typeof parsed.autoApproveStaff === "boolean") setAutoApproveStaff(parsed.autoApproveStaff);
+          if (typeof parsed.enforceUploadLimits === "boolean") setEnforceUploadLimits(parsed.enforceUploadLimits);
+        } catch {
+          // ignore
+        }
+      }
+      if (savedPhotos) {
+        try {
+          const parsed = JSON.parse(savedPhotos) as WebPhoto[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const hydrated = await Promise.all(
+              parsed.map(async (p) => {
+                if (p.blobStorageKey) {
+                  try {
+                    const freshUrl = await loadPhotoBlobUrl(p.blobStorageKey);
+                    if (freshUrl) {
+                      objectUrlsRef.current.add(freshUrl);
+                      return { ...p, url: freshUrl };
+                    }
+                  } catch {
+                    // keep fallback below if IndexedDB read fails
+                  }
+                }
+                return p;
+              })
+            );
+            if (alive) setPhotos(hydrated);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       const remote = (await syncApi("/api/bootstrap")) as {
         events?: Array<Record<string, unknown>>;
         photos?: Array<Record<string, unknown>>;
@@ -339,7 +509,10 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         }));
         const remoteIds = new Set(mapped.map((m) => m.id));
         const extraPublic = SEED_EVENTS.filter((s) => s.isPublic && !remoteIds.has(s.id));
-        setEvents([...mapped, ...extraPublic]);
+        setEvents((prev) => {
+          const localOnly = prev.filter((e) => !remoteIds.has(e.id) && !SEED_EVENTS.some((s) => s.id === e.id));
+          return [...localOnly, ...mapped, ...extraPublic];
+        });
       }
       if (Array.isArray(remote.photos) && remote.photos.length > 0) {
         const mappedPhotos = remote.photos.map((p) => ({
@@ -357,7 +530,15 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         }));
         const photoIds = new Set(mappedPhotos.map((p) => p.id));
         const extraPhotos = SEED_PHOTOS.filter((s) => s.id.startsWith("pub-") && !photoIds.has(s.id));
-        setPhotos([...mappedPhotos, ...extraPhotos]);
+        setPhotos((prev) => {
+          const localBlobPhotos = prev.filter((p) => Boolean(p.blobStorageKey));
+          const localIds = new Set(localBlobPhotos.map((p) => p.id));
+          return [
+            ...localBlobPhotos,
+            ...mappedPhotos.filter((p) => !localIds.has(p.id)),
+            ...extraPhotos.filter((p) => !localIds.has(p.id)),
+          ];
+        });
       }
       if (Array.isArray(remote.favouriteIds)) {
         setFavouriteIds(remote.favouriteIds);
@@ -380,26 +561,39 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
 
   const value = useMemo<StoreValue>(() => {
     const log = (action: string, summary: string) =>
-      setAuditLogs((prev) => [
-        {
-          id: `l-${Date.now()}`,
-          actor: demoRole === "owner" ? "Dhaval Kakadiya" : demoRole === "staff" ? "Studio Staff" : "Client",
-          action,
-          summary,
-          createdAt: "Just now",
-        },
-        ...prev,
-      ]);
+      setAuditLogs((prev) => {
+        const next = [
+          {
+            id: `l-${Date.now()}`,
+            actor: demoRole === "owner" ? "Dhaval Kakadiya" : demoRole === "staff" ? "Studio Staff" : "Guest",
+            action,
+            summary,
+            createdAt: "Just now",
+          },
+          ...prev,
+        ];
+        try {
+          window.localStorage.setItem("ps_audit_logs_v1", JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
 
     return {
       events,
       photos,
       favouriteIds,
+      albumPickIds,
       participants,
       notifications,
       auditLogs,
       familyFaces,
       closeFriends,
+      faceConsentAccepted,
+      selfiePreviewUrl,
+      faceMatchDecisions,
+      eventFaceLabels,
       fontTheme,
       colorTheme,
       demoRole,
@@ -412,18 +606,105 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
       setColorTheme: setColorThemeState,
       setDemoRole: setDemoRoleState,
       setDownloadOriginal,
-      setAutoApproveStaff,
-      setEnforceUploadLimits,
-      addFamilyFace: (name, relation) => {
+      setAutoApproveStaff: (v) => {
+        setAutoApproveStaff(v);
+        try {
+          window.localStorage.setItem("ps_policies_v1", JSON.stringify({ autoApproveStaff: v, enforceUploadLimits }));
+        } catch {
+          // ignore
+        }
+      },
+      setEnforceUploadLimits: (v) => {
+        setEnforceUploadLimits(v);
+        try {
+          window.localStorage.setItem("ps_policies_v1", JSON.stringify({ autoApproveStaff, enforceUploadLimits: v }));
+        } catch {
+          // ignore
+        }
+      },
+      setFaceConsentAccepted: (v) => {
+        setFaceConsentAcceptedState(v);
+        try {
+          window.localStorage.setItem("ps_face_consent_v1", v ? "true" : "false");
+        } catch {
+          // ignore
+        }
+      },
+      setSelfiePreviewUrl: (url) => {
+        if (url && url.startsWith("blob:")) {
+          objectUrlsRef.current.add(url);
+        }
+        setSelfiePreviewUrlState(url);
+      },
+      confirmFaceMatch: (photoId) => {
+        setFaceMatchDecisions((prev) => {
+          const next = { ...prev, [photoId]: "confirmed" as const };
+          try {
+            window.localStorage.setItem("ps_face_decisions_v1", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      },
+      reportIncorrectFaceMatch: (photoId) => {
+        setFaceMatchDecisions((prev) => {
+          const next = { ...prev, [photoId]: "reported" as const };
+          try {
+            window.localStorage.setItem("ps_face_decisions_v1", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        log("FACE_MATCH_REPORT", `Marked photo ${photoId} as incorrect face match`);
+      },
+      setEventFaceLabel: (eventId, photoId, label) => {
+        const key = `${eventId}:${photoId}`;
+        setEventFaceLabels((prev) => {
+          const next = { ...prev };
+          if (label.trim()) {
+            next[key] = label.trim();
+          } else {
+            delete next[key];
+          }
+          try {
+            window.localStorage.setItem("ps_event_face_labels_v1", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      },
+      addFamilyFace: (name, relation, options) => {
+        const existingSigs = familyFaces.map((f) => f.selfieSignature);
+        if (!isDistinctSelfie(options?.selfieSignature, existingSigs)) {
+          return {
+            ok: false,
+            error: "This selfie matches an already enrolled face. Please choose a different person's photo.",
+          };
+        }
         const next: WebFamilyFace = {
           id: `ff-${Date.now()}`,
-          name,
+          name: name.trim(),
           relation,
           matchedPhotos: 0,
-          avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
+          avatarUrl:
+            options?.avatarUrl ||
+            "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
           autoMatch: true,
+          selfieSignature: options?.selfieSignature,
         };
-        setFamilyFaces((prev) => [...prev, next]);
+        setFamilyFaces((prev) => {
+          const updated = [...prev, next];
+          try {
+            window.localStorage.setItem("ps_family_faces_v1", JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+          return updated;
+        });
+        return { ok: true };
       },
       toggleFamilyAutoMatch: (id) =>
         setFamilyFaces((prev) => prev.map((f) => (f.id === id ? { ...f, autoMatch: !f.autoMatch } : f))),
@@ -436,10 +717,32 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           return next;
         });
       },
+      bulkFavourite: (ids) => {
+        setFavouriteIds((prev) => {
+          const next = Array.from(new Set([...prev, ...ids]));
+          window.localStorage.setItem("ps_favs", JSON.stringify(next));
+          return next;
+        });
+      },
+      toggleAlbumPick: (id) => {
+        setAlbumPickIds((prev) => {
+          const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+          window.localStorage.setItem("ps_album_picks", JSON.stringify(next));
+          return next;
+        });
+      },
+      bulkAlbumPick: (ids) => {
+        setAlbumPickIds((prev) => {
+          const next = Array.from(new Set([...prev, ...ids]));
+          window.localStorage.setItem("ps_album_picks", JSON.stringify(next));
+          return next;
+        });
+      },
       joinEventByCode: (raw) => {
-        const code = raw.trim().toUpperCase();
-        if (code.length < 4) return null;
-        const found = events.find((e) => e.code === code);
+        const parsed = eventCodeSchema.safeParse(raw);
+        if (!parsed.success) return null;
+        const code = parsed.data;
+        const found = events.find((e) => e.code.toUpperCase() === code);
         if (found) return found;
         const added: WebEvent = {
           id: `event-${code.toLowerCase()}`,
@@ -455,7 +758,17 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           allowGuestUploads: true,
           destination: "Studio NAS Sync",
         };
-        setEvents((prev) => [added, ...prev]);
+        setEvents((prev) => {
+          const next = [added, ...prev];
+          try {
+            const existingRaw = window.localStorage.getItem("ps_joined_events");
+            const existingJoined = existingRaw ? (JSON.parse(existingRaw) as WebEvent[]) : [];
+            window.localStorage.setItem("ps_joined_events", JSON.stringify([added, ...existingJoined]));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
         return added;
       },
       createEvent: ({ title, date, category, isPublic }) => {
@@ -490,14 +803,37 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           eventId,
           name: name.trim(),
           email: email.trim(),
-          role,
+          role: normalizeToFourRole(role),
+          inviteStatus: "Invited",
           usedMb: 0,
-          quotaMb: role === "Full Access" ? 5120 : 2048,
+          quotaMb: 2048,
         };
         setParticipants((prev) => [created, ...prev]);
-        log("ROLE_CHANGE", `Invited ${created.name} as ${role}`);
+        log("ROLE_CHANGE", `Invited ${created.name} as ${created.role}`);
       },
-      markAllRead: () => setNotifications((prev) => prev.map((n) => ({ ...n, unread: false }))),
+      markNotificationRead: (id) => {
+        setNotifications((prev) => {
+          const next = prev.map((n) => (n.id === id ? { ...n, unread: false } : n));
+          try {
+            const readIds = next.filter((n) => !n.unread).map((n) => n.id);
+            window.localStorage.setItem("ps_read_notifs", JSON.stringify(readIds));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      },
+      markAllRead: () => {
+        setNotifications((prev) => {
+          const next = prev.map((n) => ({ ...n, unread: false }));
+          try {
+            window.localStorage.setItem("ps_read_notifs", JSON.stringify(next.map((n) => n.id)));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      },
       submitUpload: (eventId, caption, category) => {
         const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
         void syncApi("/api/photos", { method: "POST", body: JSON.stringify({ eventId, caption, category }) }, demoRole);
@@ -513,78 +849,171 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           countsTowardUserQuota: !auto,
           sizeMb: 4.4,
         };
-        setPhotos((prev) => [created, ...prev]);
+        const persistPhotos = (next: WebPhoto[]) => {
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+        };
+        setPhotos((prev) => {
+          const next = [created, ...prev];
+          persistPhotos(next);
+          return next;
+        });
         log("UPLOAD", auto ? `Published "${created.caption}"` : `Quarantined "${created.caption}" for approval`);
         return created;
       },
       uploadRealPhoto: async (eventId, file, caption, category) => {
         const auto = demoRole === "owner" || (demoRole === "staff" && autoApproveStaff);
-        const form = new FormData();
-        form.append("file", file);
-        form.append("eventId", eventId);
-        form.append("caption", caption.trim() || file.name);
-        form.append("category", category);
-
-        let url = URL.createObjectURL(file);
-        let id = `wup-${Date.now()}`;
+        const id = `wup-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         try {
-          const res = await fetch(`${API_URL}/api/photos`, {
-            method: "POST",
-            headers: { "x-actor-role": demoRole },
-            body: form,
-          });
-          if (res.ok) {
-            const data = (await res.json()) as { photo?: { id?: string; url?: string } };
-            if (data.photo?.id) id = data.photo.id;
-            if (data.photo?.url) url = data.photo.url;
-          }
+          await savePhotoBlob(id, file);
         } catch {
-          // keep local object URL fallback
+          throw new Error(
+            "Unable to save photo in browser storage. Check available disk space or storage permissions."
+          );
         }
+        const url = URL.createObjectURL(file);
+        objectUrlsRef.current.add(url);
         const created: WebPhoto = {
           id,
           eventId,
           url,
+          blobStorageKey: id,
           caption: caption.trim() || file.name,
           category,
           dateGroup: "Today",
           moderationStatus: auto ? "approved" : "pending",
           uploadedBy: demoRole === "client" ? "Guest Upload" : "Purusharth Studio",
           countsTowardUserQuota: !auto,
-          sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)) || 1.2,
+          sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)) || 0.4,
         };
-        setPhotos((prev) => [created, ...prev]);
-        log("UPLOAD", auto ? `Uploaded "${created.caption}" to R2` : `Quarantined "${created.caption}" for approval`);
+        setPhotos((prev) => {
+          const next = [created, ...prev];
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        log("UPLOAD", auto ? `Uploaded "${created.caption}"` : `Quarantined "${created.caption}" for approval`);
         return created;
       },
       approvePhoto: (id) => {
         void syncApi(`/api/photos/${id}/approve`, { method: "POST" }, demoRole);
-        setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, moderationStatus: "approved" } : p)));
+        setPhotos((prev) => {
+          const next = prev.map((p) =>
+            p.id === id ? { ...p, moderationStatus: "approved" as const, rejectionReason: undefined } : p
+          );
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
         log("APPROVE", `Approved upload ${id} into gallery`);
       },
-      batchApprove: () => {
+      batchApprove: (ids) => {
         void syncApi("/api/photos/batch-approve", { method: "POST" }, demoRole);
-        const ids = photos.filter((p) => p.moderationStatus === "pending").map((p) => p.id);
-        setPhotos((prev) => prev.map((p) => (p.moderationStatus === "pending" ? { ...p, moderationStatus: "approved" } : p)));
-        log("APPROVE", `Batch approved ${ids.length} uploads`);
+        const targetSet = ids ? new Set(ids) : null;
+        const count = targetSet
+          ? photos.filter((p) => targetSet.has(p.id) && p.moderationStatus === "pending").length
+          : photos.filter((p) => p.moderationStatus === "pending").length;
+        setPhotos((prev) => {
+          const next = prev.map((p) =>
+            p.moderationStatus === "pending" && (!targetSet || targetSet.has(p.id))
+              ? { ...p, moderationStatus: "approved" as const, rejectionReason: undefined }
+              : p
+          );
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        log("APPROVE", `Batch approved ${count} uploads`);
       },
       rejectPhoto: (id, reason) => {
         void syncApi(`/api/photos/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }, demoRole);
-        setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, moderationStatus: "rejected" } : p)));
+        setPhotos((prev) => {
+          const next = prev.map((p) =>
+            p.id === id ? { ...p, moderationStatus: "rejected" as const, rejectionReason: reason } : p
+          );
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
         log("REJECT", `Rejected upload ${id} (${reason})`);
+      },
+      batchReject: (ids, reason) => {
+        const targetSet = new Set(ids);
+        setPhotos((prev) => {
+          const next = prev.map((p) =>
+            targetSet.has(p.id) ? { ...p, moderationStatus: "rejected" as const, rejectionReason: reason } : p
+          );
+          try {
+            const serializable = next.map((p) =>
+              p.blobStorageKey ? { ...p, url: "" } : p
+            );
+            window.localStorage.setItem("ps_photos_v1", JSON.stringify(serializable));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        log("REJECT", `Batch rejected ${ids.length} uploads (${reason})`);
       },
       changeRole: (participantId, role) => {
         void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ role }) }, demoRole);
-        setParticipants((prev) => prev.map((p) => (p.id === participantId ? { ...p, role } : p)));
-        log("ROLE_CHANGE", `Updated participant ${participantId} to ${role}`);
+        const normalised = normalizeToFourRole(role);
+        setParticipants((prev) => {
+          const next = prev.map((p) => (p.id === participantId ? { ...p, role: normalised } : p));
+          try {
+            window.localStorage.setItem("ps_participants_v1", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        log("ROLE_CHANGE", `Updated participant ${participantId} to ${normalised}`);
       },
       changeQuota: (participantId, quotaMb) => {
         void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ quota_mb: quotaMb }) }, demoRole);
-        setParticipants((prev) => prev.map((p) => (p.id === participantId ? { ...p, quotaMb } : p)));
+        setParticipants((prev) => {
+          const next = prev.map((p) => (p.id === participantId ? { ...p, quotaMb } : p));
+          try {
+            window.localStorage.setItem("ps_participants_v1", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
         log("QUOTA_CHANGE", `Set quota to ${quotaMb ? `${Math.round(quotaMb / 1024)} GB` : "Unlimited"}`);
       },
     };
-  }, [events, photos, favouriteIds, participants, notifications, auditLogs, familyFaces, closeFriends, fontTheme, colorTheme, demoRole, downloadOriginal, autoApproveStaff, enforceUploadLimits]);
+  }, [events, photos, favouriteIds, albumPickIds, participants, notifications, auditLogs, familyFaces, closeFriends, faceConsentAccepted, selfiePreviewUrl, faceMatchDecisions, eventFaceLabels, fontTheme, colorTheme, demoRole, downloadOriginal, autoApproveStaff, enforceUploadLimits]);
 
   return <StudioStoreContext.Provider value={value}>{children}</StudioStoreContext.Provider>;
 }

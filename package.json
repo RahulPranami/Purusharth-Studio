@@ -9,7 +9,10 @@
   "scripts": {
     "dev:web": "npm run dev --workspace=apps/web",
     "dev:mobile": "npm run start --workspace=apps/mobile",
-    "dev": "concurrently -n WEB,MOBILE -c magenta,cyan \"npm run dev:web\" \"npm run dev:mobile\""
+    "dev": "concurrently -n WEB,MOBILE -c magenta,cyan \"npm run dev:web\" \"npm run dev:mobile\"",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/web && npm run typecheck --workspace=apps/mobile",
+    "test": "npm run test --workspace=apps/web && npm run test --workspace=apps/mobile",
+    "verify": "npm run typecheck && npm run lint --workspace=apps/web && npm run test"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

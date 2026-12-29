@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -28,18 +29,24 @@ export default function EventSettingsScreen() {
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
   const [title, setTitle] = useState(event.title);
   const [date, setDate] = useState(event.date);
+  const [coverUrl, setCoverUrl] = useState(event.coverUrl);
   const [allowGuestUploads, setAllowGuestUploads] = useState(event.allowGuestUploads);
+  const [isPublic, setIsPublic] = useState(Boolean(event.isPublic));
   const [destination, setDestination] = useState(event.destination);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleSave = () => {
     if (!title.trim()) {
-      Alert.alert('Required', 'Please enter an event title.');
+      setErrorMsg('Please enter an event title.');
       return;
     }
+    setErrorMsg('');
     updateEvent(event.id, {
       title: title.trim(),
-      date: date.trim(),
+      date: date.trim() || event.date,
+      coverUrl: coverUrl.trim() || event.coverUrl,
       allowGuestUploads,
+      isPublic,
       destination,
     });
     Alert.alert('Saved', 'Event settings updated and logged.');
@@ -61,12 +68,32 @@ export default function EventSettingsScreen() {
           </View>
 
           <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
+            {coverUrl ? (
+              <Image
+                source={{ uri: coverUrl }}
+                style={{ width: '100%', height: 140, borderRadius: 12, backgroundColor: colors.surfaceLow }}
+                contentFit="cover"
+              />
+            ) : null}
+            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold, marginTop: 4 }]}>
+              COVER IMAGE URL
+            </Text>
+            <TextInput
+              value={coverUrl}
+              onChangeText={setCoverUrl}
+              autoCapitalize="none"
+              style={[styles.input, { color: colors.ink, backgroundColor: colors.canvas, borderColor: colors.borderStrong, fontFamily: fonts.bodyMedium }]}
+            />
+
+            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold, marginTop: 8 }]}>
               EVENT TITLE
             </Text>
             <TextInput
               value={title}
-              onChangeText={setTitle}
+              onChangeText={(text) => {
+                setTitle(text);
+                if (errorMsg) setErrorMsg('');
+              }}
               style={[styles.input, { color: colors.ink, backgroundColor: colors.canvas, borderColor: colors.borderStrong, fontFamily: fonts.bodyMedium }]}
             />
 
@@ -78,6 +105,9 @@ export default function EventSettingsScreen() {
               onChangeText={setDate}
               style={[styles.input, { color: colors.ink, backgroundColor: colors.canvas, borderColor: colors.borderStrong, fontFamily: fonts.bodyMedium }]}
             />
+            {errorMsg ? (
+              <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{errorMsg}</Text>
+            ) : null}
           </View>
 
           <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -93,6 +123,22 @@ export default function EventSettingsScreen() {
               <Switch
                 value={allowGuestUploads}
                 onValueChange={setAllowGuestUploads}
+                trackColor={{ false: colors.borderStrong, true: colors.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <View style={[styles.switchRow, { marginTop: 10 }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.rowTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
+                  Show in Public Portfolio
+                </Text>
+                <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                  Make this showcase visible on the public landing page.
+                </Text>
+              </View>
+              <Switch
+                value={isPublic}
+                onValueChange={setIsPublic}
                 trackColor={{ false: colors.borderStrong, true: colors.primary }}
                 thumbColor="#FFFFFF"
               />

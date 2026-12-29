@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { eventCodeSchema } from '@purusharth/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,17 +22,25 @@ export default function JoinEventModal() {
   const { colors, fonts } = useTheme();
   const { joinEventByCode } = useStudio();
   const [code, setCode] = useState('OXSUB0');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [qrHint, setQrHint] = useState('');
 
   const normalized = code.trim().toUpperCase();
   const preview =
     normalized === 'KANKU9' ? JOINABLE_EVENT : INITIAL_EVENTS[0];
 
   const handleJoin = () => {
-    const joined = joinEventByCode(code);
-    if (!joined) {
-      Alert.alert('Invalid Event Code', 'Please enter the 6-character code shared by the studio.');
+    const parsed = eventCodeSchema.safeParse(code);
+    if (!parsed.success) {
+      setErrorMsg(parsed.error.issues[0]?.message ?? 'Enter a valid 4–8 character Event Code.');
       return;
     }
+    const joined = joinEventByCode(parsed.data);
+    if (!joined) {
+      setErrorMsg('Could not find an event matching that Event Code.');
+      return;
+    }
+    setErrorMsg('');
     router.replace(`/(app)/event/${joined.id}`);
   };
 
@@ -68,14 +76,20 @@ export default function JoinEventModal() {
             ]}>
             <TextInput
               value={code}
-              onChangeText={(text) => setCode(text.toUpperCase().slice(0, 8))}
+              onChangeText={(text) => {
+                setCode(text.toUpperCase().slice(0, 8));
+                if (errorMsg) setErrorMsg('');
+              }}
               placeholder="OXSUB0"
               placeholderTextColor={colors.inkMuted}
               autoCapitalize="characters"
               style={[styles.input, { fontFamily: fonts.bodyBold }, { color: colors.ink }]}
             />
             <Pressable
-              onPress={() => setCode('KANKU9')}
+              onPress={() => {
+                setCode('KANKU9');
+                setErrorMsg('');
+              }}
               style={[
                 styles.pasteBtn,
                 { backgroundColor: colors.surface, borderColor: colors.border },
@@ -83,6 +97,11 @@ export default function JoinEventModal() {
               <Text style={[styles.pasteText, { fontFamily: fonts.bodySemiBold }, { color: colors.primary }]}>Sample</Text>
             </Pressable>
           </View>
+          {errorMsg ? (
+            <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>
+              {errorMsg}
+            </Text>
+          ) : null}
         </View>
 
         {/* Preview Card */}
@@ -113,12 +132,18 @@ export default function JoinEventModal() {
 
         <Pressable
           onPress={() =>
-            Alert.alert('QR Scanner', 'Camera QR scanning will be enabled in the native dev build.')
+            setQrHint('Camera QR scanning activates in native EAS builds. Use Sample: KANKU9 above to test joining.')
           }
           style={[styles.qrBtn, { borderColor: colors.borderStrong }]}>
           <Ionicons name="qr-code-outline" size={18} color={colors.ink} />
           <Text style={[styles.qrBtnText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>Scan QR Code</Text>
         </Pressable>
+
+        {qrHint ? (
+          <Text style={{ color: colors.inkSecondary, fontSize: 12, textAlign: 'center', fontFamily: fonts.body }}>
+            {qrHint}
+          </Text>
+        ) : null}
 
         <Pressable
           onPress={handleJoin}

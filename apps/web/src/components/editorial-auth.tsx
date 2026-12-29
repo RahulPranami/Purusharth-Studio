@@ -178,15 +178,17 @@ export function EditorialAuth({ mode = "sign-in" }: { mode?: "sign-in" | "sign-u
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [resendIn, setResendIn] = useState(0);
 
+  const [prevMode, setPrevMode] = useState<"sign-in" | "sign-up">(mode);
   const [emailBusy, setEmailBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  useEffect(() => {
+  if (mode !== prevMode) {
+    setPrevMode(mode);
     setTab(mode);
     setFlowMode(mode);
-  }, [mode]);
+  }
 
   useEffect(() => {
     if (isSignedIn) router.replace("/");

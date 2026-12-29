@@ -22,3 +22,7 @@ apps/mobile/ios/
 # OS & logs
 .DS_Store
 *.log
+
+# test outputs
+test-results/
+playwright-report/

@@ -99,7 +99,17 @@ export default function NotificationsScreen() {
             </Pressable>
           </View>
 
-          {tab === 'all' ? (
+          {notifications.length === 0 ? (
+            <View
+              style={[
+                styles.row,
+                { backgroundColor: colors.surface, borderColor: colors.border, justifyContent: 'center', paddingVertical: 28 },
+              ]}>
+              <Text style={[styles.rowTitle, { fontFamily: fonts.bodyMedium, color: colors.inkSecondary }]}>
+                No notifications yet.
+              </Text>
+            </View>
+          ) : tab === 'all' ? (
             <>
               <Text style={[styles.sectionLabel, { fontFamily: fonts.bodySemiBold }, { color: colors.inkSecondary }]}>RECENT</Text>
               <View style={styles.list}>{recent.map(renderItem)}</View>
@@ -109,7 +119,7 @@ export default function NotificationsScreen() {
             </>
           ) : (
             <View style={styles.list}>
-              {['Vidhi & Raj', 'Parth & Prashansha', 'Kanku Pagla — Patel Family'].map((ev) => {
+              {Array.from(new Set(notifications.map((n) => n.eventTitle))).map((ev) => {
                 const items = notifications.filter((n) => n.eventTitle === ev);
                 if (items.length === 0) return null;
                 return (

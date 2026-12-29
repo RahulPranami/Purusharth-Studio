@@ -4,15 +4,19 @@ import { Show, SignInButton, useAuth, UserButton } from "@clerk/nextjs";
 import { Bell, Heart, Images, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useStudioStore } from "./studio-store";
+
+function subscribeScroll(callback: () => void) {
+  window.addEventListener("scroll", callback, { passive: true });
+  return () => window.removeEventListener("scroll", callback);
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
-  const { notifications, unreadCount, pendingCount, demoRole, markAllRead } = useStudioStore();
+  const { notifications, unreadCount, pendingCount, demoRole, markNotificationRead, markAllRead } = useStudioStore();
   const [notifOpen, setNotifOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
 
   const isAuthRoute =
     pathname.startsWith("/sign-in") ||
@@ -21,16 +25,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isPublicHero = !isSignedIn && pathname === "/";
 
-  useEffect(() => {
-    if (!isPublicHero) {
-      setScrolled(false);
-      return;
-    }
-    const onScroll = () => setScrolled(window.scrollY > 72);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [isPublicHero]);
+  const scrolled = useSyncExternalStore(
+    subscribeScroll,
+    () => (isPublicHero ? window.scrollY > 72 : false),
+    () => false
+  );
 
   if (isAuthRoute) {
     return <>{children}</>;
@@ -157,30 +156,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={markAllRead}
-                    className="text-xs font-medium"
+                    disabled={unreadCount === 0}
+                    className="text-xs font-medium disabled:opacity-50"
                     style={{ color: "var(--ps-primary)" }}
                   >
-                    Mark all read
+                    {unreadCount === 0 ? "All caught up" : "Mark all read"}
                   </button>
                 </div>
                 <div className="space-y-2">
-                  {notifications.map((n) => (
-                    <Link
-                      key={n.id}
-                      href={`/events/${n.eventId}`}
-                      onClick={() => setNotifOpen(false)}
-                      className="flex items-start justify-between gap-2 rounded-xl p-2.5 transition"
-                      style={{ backgroundColor: n.unread ? "var(--ps-surface-low)" : "transparent" }}
-                    >
-                      <div>
-                        <p className="text-xs font-semibold">{n.title}</p>
-                        <p className="text-[11px]" style={{ color: "var(--ps-ink-secondary)" }}>
-                          {n.eventTitle} · {n.timeAgo}
-                        </p>
-                      </div>
-                      {n.unread && <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: "var(--ps-primary)" }} />}
-                    </Link>
-                  ))}
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
+                      No notifications yet.
+                    </p>
+                  ) : (
+                    notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={`/events/${n.eventId}`}
+                        onClick={() => {
+                          markNotificationRead(n.id);
+                          setNotifOpen(false);
+                        }}
+                        className="flex items-start justify-between gap-2 rounded-xl p-2.5 transition"
+                        style={{ backgroundColor: n.unread ? "var(--ps-surface-low)" : "transparent" }}
+                      >
+                        <div>
+                          <p className="text-xs font-semibold">{n.title}</p>
+                          <p className="text-[11px]" style={{ color: "var(--ps-ink-secondary)" }}>
+                            {n.eventTitle} · {n.timeAgo}
+                          </p>
+                        </div>
+                        {n.unread && <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: "var(--ps-primary)" }} />}
+                      </Link>
+                    ))
+                  )}
                 </div>
               </div>
             )}

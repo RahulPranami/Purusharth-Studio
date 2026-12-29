@@ -25,11 +25,16 @@ export default function FamilyFacesScreen() {
   const { familyFaces, toggleFamilyAutoMatch, addFamilyFace } = useStudio();
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
+  const [faceError, setFaceError] = useState('');
 
   const handleAdd = () => {
-    if (!name.trim()) return;
-    addFamilyFace(name, 'FAMILY');
+    const res = addFamilyFace(name, 'FAMILY');
+    if (!res.ok) {
+      setFaceError(res.error ?? 'Could not add family face.');
+      return;
+    }
     setName('');
+    setFaceError('');
     setShowAdd(false);
   };
 
@@ -73,7 +78,10 @@ export default function FamilyFacesScreen() {
               </Text>
               <TextInput
                 value={name}
-                onChangeText={setName}
+                onChangeText={(text) => {
+                  setName(text);
+                  if (faceError) setFaceError('');
+                }}
                 placeholder="e.g. Rajesh Patel"
                 placeholderTextColor={colors.inkMuted}
                 style={[
@@ -81,6 +89,9 @@ export default function FamilyFacesScreen() {
                   { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas },
                 ]}
               />
+              {faceError ? (
+                <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{faceError}</Text>
+              ) : null}
               <Pressable
                 onPress={handleAdd}
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}>

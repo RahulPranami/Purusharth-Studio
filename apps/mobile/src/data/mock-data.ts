@@ -1,6 +1,15 @@
+import type { Role } from '@purusharth/shared';
+
 export type DemoRole = 'owner' | 'staff' | 'client';
-export type EventAccessRole = 'Guest Access' | 'Full Access' | 'Event Admin';
+export type EventAccessRole = Role | 'Guest Access' | 'Full Access' | 'Event Admin';
 export type ModerationStatus = 'approved' | 'pending' | 'rejected';
+
+export function normalizeToFourRole(role: DemoRole | EventAccessRole): Role {
+  if (role === 'owner' || role === 'Studio Admin') return 'Studio Admin';
+  if (role === 'staff' || role === 'Studio Staff') return 'Studio Staff';
+  if (role === 'Admin' || role === 'Event Admin') return 'Admin';
+  return 'Guest';
+}
 
 export type EventPhoto = {
   id: string;
@@ -81,7 +90,7 @@ export type EventParticipant = {
 export type AuditLogEntry = {
   id: string;
   actor: string;
-  action: 'approve' | 'reject' | 'role_change' | 'quota_change' | 'delete' | 'event_update' | 'upload';
+  action: 'approve' | 'reject' | 'role_change' | 'quota_change' | 'delete' | 'event_update' | 'upload' | 'face_match_report';
   targetType: 'photo' | 'participant' | 'event' | 'user' | 'policy';
   targetId: string;
   summary: string;

@@ -18,7 +18,7 @@
   --ps-warning-bg: #FAF3E6;
   --ps-danger: #7A1F28;
   --ps-danger-bg: #FBECEE;
-  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
+  --ps-display: var(--font-instrument), var(--font-gujarati), serif;
   --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
 }
 
@@ -37,7 +37,7 @@
 }
 
 [data-font="bricolage"] {
-  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
+  --ps-display: var(--font-instrument), var(--font-gujarati), serif;
   --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
 }
 

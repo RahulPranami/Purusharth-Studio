@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
   FontThemeId,
   useStudioStore,
@@ -49,9 +49,9 @@ export default function ProfilePage() {
   } = useStudioStore();
 
   const [section, setSection] = useState<ProfileSection>("profile");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("+91 ");
+  const [firstName, setFirstName] = useState<string | null>(null);
+  const [lastName, setLastName] = useState<string | null>(null);
+  const [phoneDraft, setPhone] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
@@ -59,15 +59,19 @@ export default function ProfilePage() {
   const [addFaceOpen, setAddFaceOpen] = useState(false);
   const [faceName, setFaceName] = useState("");
   const [faceRelation, setFaceRelation] = useState<(typeof RELATIONS)[number]>("PARENT");
+  const [faceAvatarUrl, setFaceAvatarUrl] = useState<string | undefined>(undefined);
+  const [faceSignature, setFaceSignature] = useState<string | undefined>(undefined);
+  const [faceError, setFaceError] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!user) return;
-    setFirstName(user.firstName || "");
-    setLastName(user.lastName || "");
-    const savedPhone = typeof window !== "undefined" ? window.localStorage.getItem("ps_phone") : null;
-    if (savedPhone) setPhone(savedPhone);
-  }, [user]);
+  const savedPhone = useSyncExternalStore(
+    () => () => {},
+    () => window.localStorage.getItem("ps_phone") ?? "+91 ",
+    () => "+91 "
+  );
+  const firstNameValue = firstName ?? user?.firstName ?? "";
+  const lastNameValue = lastName ?? user?.lastName ?? "";
+  const phoneValue = phoneDraft ?? savedPhone;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -112,14 +116,14 @@ export default function ProfilePage() {
     try {
       if (user) {
         await user.update({
-          firstName: firstName.trim() || undefined,
-          lastName: lastName.trim() || undefined,
+          firstName: firstNameValue.trim() || undefined,
+          lastName: lastNameValue.trim() || undefined,
         });
       }
-      window.localStorage.setItem("ps_phone", phone.trim());
+      window.localStorage.setItem("ps_phone", phoneValue.trim());
       showToast("Profile updated.");
     } catch {
-      window.localStorage.setItem("ps_phone", phone.trim());
+      window.localStorage.setItem("ps_phone", phoneValue.trim());
       showToast("Saved locally.");
     } finally {
       setSaving(false);
@@ -135,10 +139,23 @@ export default function ProfilePage() {
 
   const handleAddFace = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!faceName.trim()) return;
-    addFamilyFace(faceName.trim(), faceRelation);
+    if (!faceName.trim()) {
+      setFaceError("Enter a family member name.");
+      return;
+    }
+    const res = addFamilyFace(faceName.trim(), faceRelation, {
+      avatarUrl: faceAvatarUrl,
+      selfieSignature: faceSignature,
+    });
+    if (!res.ok) {
+      setFaceError(res.error ?? "Could not add family face.");
+      return;
+    }
     setFaceName("");
     setFaceRelation("PARENT");
+    setFaceAvatarUrl(undefined);
+    setFaceSignature(undefined);
+    setFaceError("");
     setAddFaceOpen(false);
     showToast("Family face added.");
   };
@@ -244,7 +261,7 @@ export default function ProfilePage() {
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
                   </div>
                   <div>
-                    <p className="font-display text-2xl">{user?.fullName || firstName || "Guest"}</p>
+                    <p className="font-display text-2xl">{user?.fullName || firstNameValue || "Guest"}</p>
                     <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
                       Update Selfie · used for future AI photo matching
                     </p>
@@ -268,7 +285,7 @@ export default function ProfilePage() {
                   </label>
                   <input
                     id="pf-first"
-                    value={firstName}
+                    value={firstNameValue}
                     onChange={(e) => setFirstName(e.target.value)}
                     className="h-11 w-full rounded-xl border px-3.5 text-sm outline-none focus:border-[#8C5851]"
                     style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
@@ -280,7 +297,7 @@ export default function ProfilePage() {
                   </label>
                   <input
                     id="pf-last"
-                    value={lastName}
+                    value={lastNameValue}
                     onChange={(e) => setLastName(e.target.value)}
                     className="h-11 w-full rounded-xl border px-3.5 text-sm outline-none focus:border-[#8C5851]"
                     style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
@@ -292,7 +309,7 @@ export default function ProfilePage() {
                   </label>
                   <input
                     id="pf-phone"
-                    value={phone}
+                    value={phoneValue}
                     onChange={(e) => setPhone(e.target.value)}
                     className="h-11 w-full rounded-xl border px-3.5 text-sm outline-none focus:border-[#8C5851]"
                     style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
@@ -593,14 +610,42 @@ export default function ProfilePage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={faceAvatarUrl || "/logo.jpg"}
+                alt="Family face preview"
+                className="h-12 w-12 rounded-full border object-cover"
+                style={{ borderColor: "var(--ps-border)" }}
+              />
+              <label className="cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold" style={{ borderColor: "var(--ps-border-strong)", backgroundColor: "var(--ps-canvas)" }}>
+                Select Selfie
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setFaceAvatarUrl(URL.createObjectURL(file));
+                    setFaceSignature(`${file.name}:${file.size}`);
+                    setFaceError("");
+                  }}
+                />
+              </label>
+            </div>
             <input
               required
               value={faceName}
-              onChange={(e) => setFaceName(e.target.value)}
+              onChange={(e) => {
+                setFaceName(e.target.value);
+                if (faceError) setFaceError("");
+              }}
               placeholder="Full name (e.g. Kiran Patel)"
               className="h-11 w-full rounded-xl border px-4 text-sm outline-none focus:border-[#8C5851]"
               style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
             />
+            {faceError && <p role="alert" className="text-xs font-medium" style={{ color: "var(--ps-danger)" }}>{faceError}</p>}
             <div className="grid grid-cols-2 gap-2">
               {RELATIONS.map((rel) => (
                 <button
