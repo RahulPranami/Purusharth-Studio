@@ -1,5 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import {
   Bricolage_Grotesque,
@@ -27,6 +27,10 @@ const gujarati = Noto_Sans_Gujarati({ subsets: ["gujarati"], weight: ["400", "50
 export const metadata: Metadata = {
   title: "Purusharth Studio",
   description: "Private wedding and event photography archives delivered by Purusharth Studio.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#8C5851",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

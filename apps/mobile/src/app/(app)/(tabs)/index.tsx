@@ -17,7 +17,6 @@ import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
 import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { BottomTabInset, brand, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
-import { CATEGORY_HIGHLIGHTS } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function EventsHomeScreen() {
@@ -43,7 +42,14 @@ export default function EventsHomeScreen() {
     });
   }, [events, selectedCategory, query, isSignedIn]);
 
-  const firstEventId = events[0]?.id ?? 'vidhi-raj';
+  const firstEventId = events[0]?.id;
+  const categories = useMemo(() => {
+    const entries = new Map<string, string>();
+    for (const event of events) {
+      if (event.category && !entries.has(event.category)) entries.set(event.category, event.coverUrl);
+    }
+    return Array.from(entries, ([id, imageUrl]) => ({ id, label: id, imageUrl }));
+  }, [events]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
@@ -149,7 +155,7 @@ export default function EventsHomeScreen() {
               <Text style={[styles.outlineActionText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>Join with Code</Text>
             </Pressable>
 
-            <Pressable
+            {firstEventId && <Pressable
               onPress={() => router.push(`/(app)/event/${firstEventId}/face-match`)}
               style={({ pressed }) => [
                 styles.primaryAction,
@@ -158,17 +164,17 @@ export default function EventsHomeScreen() {
               ]}>
               <Ionicons name="happy-outline" size={18} color="#FFFFFF" />
               <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium }]}>Find My Photos</Text>
-            </Pressable>
+            </Pressable>}
           </View>
           )}
 
           {/* Category Highlights Strip (signed-in only) */}
-          {isSignedIn && (
+          {isSignedIn && categories.length > 0 && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoriesRow}>
-            {CATEGORY_HIGHLIGHTS.map((cat) => {
+            {categories.map((cat) => {
               const isSelected = selectedCategory === cat.id;
               return (
                 <Pressable
@@ -184,12 +190,12 @@ export default function EventsHomeScreen() {
                         borderWidth: isSelected ? 2 : 1,
                       },
                     ]}>
-                    <Image
+                    {cat.imageUrl ? <Image
                       source={{ uri: cat.imageUrl }}
                       style={styles.categoryImg}
                       contentFit="cover"
                       transition={200}
-                    />
+                    /> : <Ionicons name="images-outline" size={22} color={colors.inkMuted} />}
                   </View>
                   <Text
                     style={[

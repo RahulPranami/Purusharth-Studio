@@ -12,9 +12,6 @@ import { BottomTabInset, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
 
-const FALLBACK_AVATAR =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBDgvcS7ZeC7le1Kz-kgBeLW8BcRy3En5OkHv5LVzw8Qtc-E5xjc07mZL-1XqEw1h8AH5WDmXy7jUYlwjfdM7YvI_g-CFZ8Y58xDI3MZZ_6DtdTB1TNX__-IOfvx1anhSh34roizqcL6c42N6wB1Xvi_Fq4xEXSdUD9dcAV173_w8QaPPZUXFPHzLv05ScwIwfyKl27lMxLSxtv-12VuaKsqA_kQs9at95h-TwVt9yREQwBUdkzBHz5RfSmsXxASQ';
-
 export default function ProfileScreen() {
   const { isSignedIn } = useAuth();
   const { user } = useUser();
@@ -39,7 +36,7 @@ export default function ProfileScreen() {
   const email = isSignedIn
     ? user?.primaryEmailAddress?.emailAddress || 'Signed in'
     : 'Browsing public portfolios';
-  const avatarUrl = (isSignedIn && user?.imageUrl) || FALLBACK_AVATAR;
+  const avatarUrl = isSignedIn ? user?.imageUrl : undefined;
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
   const activeFontTheme = getFontTheme(fontThemeId);
@@ -87,7 +84,11 @@ export default function ProfileScreen() {
             ]}>
             <View style={styles.identityRow}>
               <View style={styles.avatarWrap}>
-                <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
+                {avatarUrl ? (
+                  <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
+                ) : (
+                  <Ionicons name="person-circle-outline" size={56} color={colors.inkMuted} />
+                )}
                 <View style={[styles.editBadge, { backgroundColor: colors.primary }]}>
                   <Ionicons name="checkmark" size={11} color="#FFFFFF" />
                 </View>

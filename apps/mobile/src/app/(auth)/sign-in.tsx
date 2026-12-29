@@ -2,7 +2,6 @@ import { useSignIn, useSignUp } from '@clerk/expo';
 import { useSSO } from '@clerk/expo/experimental';
 import { Ionicons } from '@expo/vector-icons';
 import * as AuthSession from 'expo-auth-session';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -23,7 +22,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
 import { brand, MaxContentWidth } from '@/constants/theme';
-import { ONBOARDING_HERO_IMAGE } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
 function GoogleMark() {
@@ -461,13 +459,13 @@ export default function SignInScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
         <View style={[styles.container, { backgroundColor: colors.canvas }]}>
-          {/* Pure Editorial Top Photo dissolving seamlessly into warm ivory */}
+          {/* Brand colours dissolve into the canvas. */}
           <View style={[styles.hero, { height: heroHeight }]}>
-            <Image
-              source={{ uri: ONBOARDING_HERO_IMAGE }}
+            <LinearGradient
+              colors={[colors.primary, colors.surfaceLow]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-              contentFit="cover"
-              transition={300}
             />
             <LinearGradient
               colors={[
