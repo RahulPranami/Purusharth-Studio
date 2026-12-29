@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -17,40 +16,70 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
+import type { StudioEvent } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
-
-const DESTINATIONS = ['Cloud R2', 'Studio NAS Sync', 'Both'] as const;
 
 export default function EventSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors, fonts } = useTheme();
-  const { events, updateEvent } = useStudio();
+  const { colors } = useTheme();
+  const { events, dataLoading, dataError, refreshData } = useStudio();
+  const event = events.find((item) => item.id === id);
+  if (!event) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
+        <View style={[styles.inner, { paddingTop: 24 }]}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={22} color={colors.ink} />
+          </Pressable>
+          <Text style={{ color: colors.ink }}>{dataLoading ? 'Loading event…' : dataError || 'Event not found'}</Text>
+          {!dataLoading && dataError ? <Text onPress={() => void refreshData()}>Retry</Text> : null}
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <EventSettingsForm event={event} />;
+}
 
-  const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
-  const [title, setTitle] = useState(event.title);
-  const [date, setDate] = useState(event.date);
-  const [coverUrl, setCoverUrl] = useState(event.coverUrl);
-  const [allowGuestUploads, setAllowGuestUploads] = useState(event.allowGuestUploads);
-  const [isPublic, setIsPublic] = useState(Boolean(event.isPublic));
-  const [destination, setDestination] = useState(event.destination);
+function EventSettingsForm({ event }: { event: StudioEvent }) {
+  const { colors, fonts } = useTheme();
+  const { updateEvent } = useStudio();
+  const [title, setTitle] = useState(event?.title ?? '');
+  const [date, setDate] = useState(event?.eventDateIso ?? event?.date ?? '');
+  const [allowGuestUploads, setAllowGuestUploads] = useState(event?.allowGuestUploads ?? true);
+  const [isPublic, setIsPublic] = useState(Boolean(event?.isPublic));
+  const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!title.trim()) {
       setErrorMsg('Please enter an event title.');
       return;
     }
+    const trimmedDate = date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
+      setErrorMsg('Please enter the event date in YYYY-MM-DD format.');
+      return;
+    }
     setErrorMsg('');
-    updateEvent(event.id, {
-      title: title.trim(),
-      date: date.trim() || event.date,
-      coverUrl: coverUrl.trim() || event.coverUrl,
-      allowGuestUploads,
-      isPublic,
-      destination,
-    });
-    Alert.alert('Saved', 'Event settings updated and logged.');
-    router.back();
+    setSaving(true);
+    try {
+      const result = await updateEvent(event.id, {
+        title: title.trim(),
+        date: trimmedDate,
+        allowGuestUploads,
+        isPublic,
+      });
+      if (!result.ok) {
+        const msg = result.error ?? 'Unable to save event settings.';
+        setErrorMsg(msg);
+        Alert.alert('Save Failed', msg);
+        return;
+      }
+      Alert.alert('Saved', 'Event settings saved to database.');
+      router.back();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -68,23 +97,6 @@ export default function EventSettingsScreen() {
           </View>
 
           <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {coverUrl ? (
-              <Image
-                source={{ uri: coverUrl }}
-                style={{ width: '100%', height: 140, borderRadius: 12, backgroundColor: colors.surfaceLow }}
-                contentFit="cover"
-              />
-            ) : null}
-            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold, marginTop: 4 }]}>
-              COVER IMAGE URL
-            </Text>
-            <TextInput
-              value={coverUrl}
-              onChangeText={setCoverUrl}
-              autoCapitalize="none"
-              style={[styles.input, { color: colors.ink, backgroundColor: colors.canvas, borderColor: colors.borderStrong, fontFamily: fonts.bodyMedium }]}
-            />
-
             <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold, marginTop: 8 }]}>
               EVENT TITLE
             </Text>
@@ -98,7 +110,7 @@ export default function EventSettingsScreen() {
             />
 
             <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold, marginTop: 8 }]}>
-              EVENT DATE
+              EVENT DATE (YYYY-MM-DD)
             </Text>
             <TextInput
               value={date}
@@ -133,7 +145,7 @@ export default function EventSettingsScreen() {
                   Show in Public Portfolio
                 </Text>
                 <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                  Make this showcase visible on the public landing page.
+                  Include this event in the public portfolio.
                 </Text>
               </View>
               <Switch
@@ -145,44 +157,12 @@ export default function EventSettingsScreen() {
             </View>
           </View>
 
-          <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
-              UPLOAD DESTINATION
-            </Text>
-            <View style={styles.destCol}>
-              {DESTINATIONS.map((opt) => {
-                const active = destination === opt;
-                return (
-                  <Pressable
-                    key={opt}
-                    onPress={() => setDestination(opt)}
-                    style={[
-                      styles.destRow,
-                      {
-                        backgroundColor: active ? colors.primarySoft : colors.canvas,
-                        borderColor: active ? colors.primary : colors.border,
-                      },
-                    ]}>
-                    <Ionicons
-                      name={opt === 'Studio NAS Sync' ? 'server-outline' : 'cloud-outline'}
-                      size={18}
-                      color={active ? colors.primary : colors.inkSecondary}
-                    />
-                    <Text style={[styles.destText, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                      {opt}
-                    </Text>
-                    {active && <Ionicons name="checkmark-circle" size={18} color={colors.primary} />}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
           <Pressable
-            onPress={handleSave}
-            style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
+            disabled={saving}
+            onPress={() => void handleSave()}
+            style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: saving ? 0.6 : 1 }]}>
             <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>
-              Save Changes
+              {saving ? 'Saving…' : 'Save Changes'}
             </Text>
           </Pressable>
 

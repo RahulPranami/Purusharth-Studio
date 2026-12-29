@@ -19,17 +19,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
+import type { StudioEvent } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
+import { isAnalyzerConfigured, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 import { savePhotosToDevice } from '@/lib/bulk-save';
 
 const FILTERS = ['All Photos', 'My Photos', 'Favourites', 'Highlights', 'Wedding', 'Engagement'];
 
 export default function EventGalleryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { events, dataLoading, dataError, refreshData } = useStudio();
+  const event = events.find((item) => item.id === id);
+  if (!event) {
+    return (
+      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <Text>{dataLoading ? 'Loading event…' : dataError || 'Event not found.'}</Text>
+        {!dataLoading && dataError ? <Text onPress={() => void refreshData()}>Retry</Text> : null}
+        <Text onPress={() => router.back()}>Go back</Text>
+      </SafeAreaView>
+    );
+  }
+  return <EventGalleryContent event={event} />;
+}
+
+function EventGalleryContent({ event }: { event: StudioEvent }) {
   const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
   const {
-    events,
     photos,
     favouriteIds,
     demoRole,
@@ -40,7 +56,6 @@ export default function EventGalleryScreen() {
     submitGuestUpload,
   } = useStudio();
 
-  const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
   const [activeFilter, setActiveFilter] = useState('All Photos');
   const [sortNewest, setSortNewest] = useState(true);
   const [selectMode, setSelectMode] = useState(false);
@@ -51,7 +66,7 @@ export default function EventGalleryScreen() {
   const [savingBulk, setSavingBulk] = useState(false);
   const [submissionsOpen, setSubmissionsOpen] = useState(false);
   const [queuedUploads, setQueuedUploads] = useState<
-    { id: string; name: string; uri: string; sizeMb: number; status: 'ready' | 'uploading' | 'done' | 'error' }[]
+    { id: string; name: string; uri: string; sizeBytes: number; sizeMb: number; status: 'ready' | 'uploading' | 'done' | 'error' }[]
   >([]);
   const [uploadingBatch, setUploadingBatch] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -76,10 +91,7 @@ export default function EventGalleryScreen() {
     const approved = photos.filter(
       (p) => p.eventId === event.id && p.moderationStatus === 'approved'
     );
-    const base =
-      approved.length > 0
-        ? approved
-        : photos.filter((p) => p.moderationStatus === 'approved').slice(0, 6);
+    const base = approved;
     const filtered =
       activeFilter === 'All Photos'
         ? base
@@ -119,12 +131,13 @@ export default function EventGalleryScreen() {
         id: `mq-${Date.now()}-${idx}`,
         name: file.name || `Photo ${idx + 1}`,
         uri: file.uri,
-        sizeMb: Number(((file.size || 1_200_000) / (1024 * 1024)).toFixed(2)),
+        sizeBytes: file.size ?? 0,
+        sizeMb: (file.size ?? 0) / 1_000_000,
         status: 'ready' as const,
       }));
       setQueuedUploads((prev) => [...prev, ...next]);
     } catch {
-      setUploadError('Could not open file picker. You can still submit a caption upload below.');
+      setUploadError('Could not open the photo picker. Please try again.');
     }
   };
 
@@ -138,19 +151,7 @@ export default function EventGalleryScreen() {
 
     const targets = queuedUploads.filter((q) => q.status === 'ready' || q.status === 'error');
     if (targets.length === 0) {
-      if (!uploadCaption.trim()) {
-        setUploadError('Select at least one photo or enter a caption.');
-        return;
-      }
-      const created = submitGuestUpload(event.id, uploadCaption, uploadCategory, uploader);
-      setUploadCaption('');
-      setUploadOpen(false);
-      Alert.alert(
-        created.moderationStatus === 'pending' ? 'Sent for Studio Approval' : 'Published to Gallery',
-        created.moderationStatus === 'pending'
-          ? 'Your upload is quarantined safely in Studio Console → Approvals and hidden from guests until approved.'
-          : 'Your photo is now live in the event gallery.'
-      );
+      setUploadError('Select at least one photo.');
       return;
     }
 
@@ -163,16 +164,32 @@ export default function EventGalleryScreen() {
         prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading' } : q))
       );
       try {
-        if (item.sizeMb <= 0) throw new Error('Empty file');
-        submitGuestUpload(event.id, uploadCaption.trim() || item.name, uploadCategory, uploader, {
+        if (item.sizeBytes <= 0) throw new Error('Empty or unreadable file.');
+        if (!isAnalyzerConfigured()) throw new Error('Photo upload service is not configured.');
+        const ext = item.name.split('.').pop()?.toLowerCase();
+        const mimeType = ext === 'png' ? 'image/png' : ext === 'heic' ? 'image/heic' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+        const uploaded = await uploadPhotoToR2AndIndex({
+          uri: item.uri,
+          name: item.name,
+          mimeType,
+          eventId: event.id,
+          collectionScope: event.id,
+        });
+        await submitGuestUpload(event.id, uploadCaption.trim() || item.name, uploadCategory, uploader, {
           uri: item.uri,
           sizeMb: item.sizeMb,
+          storageKeyPending: uploaded.upload.key,
+          fileSizeBytes: uploaded.upload.size_bytes,
+          filename: item.name,
+          mimeType,
         });
         publishedOrQueued += 1;
         setQueuedUploads((prev) =>
           prev.map((q) => (q.id === item.id ? { ...q, status: 'done' } : q))
         );
-      } catch {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Upload failed.';
+        setUploadError(msg);
         setQueuedUploads((prev) =>
           prev.map((q) => (q.id === item.id ? { ...q, status: 'error' } : q))
         );

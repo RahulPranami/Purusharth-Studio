@@ -12,6 +12,11 @@ import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  isAnalyzerConfigured,
+  matchSelfieWithAnalyzer,
+  type MobileMatchedPhoto,
+} from '@/lib/analyzer';
 import { savePhotosToDevice } from '@/lib/bulk-save';
 
 const MATCH_FILTERS = ['All Matches', 'Wedding', 'Engagement', 'Highlights'];
@@ -46,6 +51,34 @@ export default function FaceMatchScreen() {
   const [consentError, setConsentError] = useState('');
   const [labelingPhotoId, setLabelingPhotoId] = useState<string | null>(null);
   const [labelDraft, setLabelDraft] = useState('');
+  const [liveMatches, setLiveMatches] = useState<MobileMatchedPhoto[] | null>(null);
+  const analyzerEnabled = isAnalyzerConfigured();
+
+  const runLiveMatch = async () => {
+    if (!analyzerEnabled) {
+      setScanError('');
+      setIsScanning(true);
+      setTimeout(() => setIsScanning(false), 1200);
+      return;
+    }
+    if (!selfiePreviewUri) {
+      setScanError('Select a selfie photo first to run AI matching.');
+      return;
+    }
+    setScanError('');
+    setIsScanning(true);
+    try {
+      const { photos } = await matchSelfieWithAnalyzer({
+        uri: selfiePreviewUri,
+        collectionScope: event.id,
+      });
+      setLiveMatches(photos);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Unable to refresh matching results.');
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   const runRescan = () => {
     if (!faceConsentAccepted) {
@@ -53,9 +86,7 @@ export default function FaceMatchScreen() {
       setOnboardingOpen(true);
       return;
     }
-    setScanError('');
-    setIsScanning(true);
-    setTimeout(() => setIsScanning(false), 1200);
+    void runLiveMatch();
   };
 
   const handlePickSelfie = async () => {
@@ -77,17 +108,16 @@ export default function FaceMatchScreen() {
     setConsentError('');
     setFaceConsentAccepted(true);
     setOnboardingOpen(false);
-    setIsScanning(true);
-    setTimeout(() => setIsScanning(false), 1200);
+    void runLiveMatch();
   };
 
   const displayName = user?.fullName || user?.firstName || 'Guest';
   const avatarUrl = selfiePreviewUri || user?.imageUrl || event.avatarUrl;
 
-  const visibleMatches = useMemo(
-    () => faceMatchPhotos.filter((p) => faceMatchDecisions[p.id] !== 'reported'),
-    [faceMatchPhotos, faceMatchDecisions]
-  );
+  const visibleMatches = useMemo(() => {
+    const source = liveMatches ?? faceMatchPhotos;
+    return source.filter((p) => faceMatchDecisions[p.id] !== 'reported');
+  }, [liveMatches, faceMatchPhotos, faceMatchDecisions]);
 
   const filtered = useMemo(() => {
     if (activeFilter === 'All Matches') return visibleMatches;
@@ -131,7 +161,9 @@ export default function FaceMatchScreen() {
             }}>
             <Ionicons name="sparkles-outline" size={16} color={colors.warning} />
             <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: colors.warning, fontFamily: fonts.bodyMedium }}>
-              Preview mode — live AI face recognition connects in the next update. Sample matches shown below.
+              {analyzerEnabled
+                ? 'Live AI Face Recognition connected — tap Retake Selfie or Refresh to match against R2.'
+                : 'Preview mode — set EXPO_PUBLIC_ANALYZER_URL to connect live AI face recognition.'}
             </Text>
           </View>
 
@@ -212,6 +244,15 @@ export default function FaceMatchScreen() {
               style={[styles.downloadAllBtn, { backgroundColor: colors.primary }]}>
               <Ionicons name="download-outline" size={17} color="#FFFFFF" />
               <Text style={[styles.downloadAllText, { fontFamily: fonts.bodyMedium }]}>Save All ({filtered.length})</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={runRescan}
+              style={[styles.viewGalleryBtn, { borderColor: colors.borderStrong, backgroundColor: colors.surface }]}>
+              <Ionicons name="refresh-outline" size={15} color={colors.ink} />
+              <Text style={[styles.viewGalleryText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>
+                {isScanning ? 'Refreshing...' : 'Refresh'}
+              </Text>
             </Pressable>
 
             <Pressable

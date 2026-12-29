@@ -49,6 +49,7 @@ export default function StudioConsoleScreen() {
     batchRejectPhotos,
     runSimulatedExpiryPurge,
     updateUserQuota,
+    createEvent,
     setAutoApproveStaff,
     setEnforceUploadLimits,
     setWifiOnlyUploads,
@@ -66,6 +67,39 @@ export default function StudioConsoleScreen() {
   const [eventVis, setEventVis] = useState<'all' | 'public' | 'private'>('all');
   const [userSearch, setUserSearch] = useState('');
   const [nearQuotaOnly, setNearQuotaOnly] = useState(false);
+  const [showCreateEvent, setShowCreateEvent] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newCategory, setNewCategory] = useState('Wedding');
+  const [newIsPublic, setNewIsPublic] = useState(false);
+  const [newAllowGuestUploads, setNewAllowGuestUploads] = useState(true);
+  const [creatingEvent, setCreatingEvent] = useState(false);
+  const [createEventError, setCreateEventError] = useState('');
+  const [createEventSuccess, setCreateEventSuccess] = useState('');
+
+  const handleCreateEvent = async () => {
+    setCreateEventError('');
+    setCreateEventSuccess('');
+    setCreatingEvent(true);
+    try {
+      const result = await createEvent({
+        title: newTitle,
+        date: newDate,
+        category: newCategory,
+        isPublic: newIsPublic,
+        allowGuestUploads: newAllowGuestUploads,
+      });
+      if (!result.ok || !result.event) {
+        setCreateEventError(result.error ?? 'Unable to create event.');
+        return;
+      }
+      setCreateEventSuccess(`Created "${result.event.title}" · Event Code ${result.event.code}`);
+      setNewTitle('');
+      setShowCreateEvent(false);
+    } finally {
+      setCreatingEvent(false);
+    }
+  };
 
   const actorRole = normalizeToFourRole(demoRole);
   const storageSummary = useMemo(
@@ -469,6 +503,112 @@ export default function StudioConsoleScreen() {
           {/* TAB 1B: EVENTS MANAGEMENT */}
           {tab === 'events' && (
             <View style={styles.section}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <Text style={[styles.rowTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
+                  Events ({events.length})
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    setCreateEventError('');
+                    setCreateEventSuccess('');
+                    setShowCreateEvent((v) => !v);
+                  }}
+                  style={[styles.primaryBtn, { backgroundColor: colors.primary, paddingVertical: 8, paddingHorizontal: 14 }]}>
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                    {showCreateEvent ? 'Close Form' : 'Create Event'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {createEventSuccess ? (
+                <View style={{ padding: 10, borderRadius: 10, backgroundColor: colors.surfaceLow, borderWidth: 1, borderColor: colors.border }}>
+                  <Text style={{ fontSize: 12, color: colors.success, fontFamily: fonts.bodySemiBold }}>
+                    {createEventSuccess}
+                  </Text>
+                </View>
+              ) : null}
+
+              {showCreateEvent ? (
+                <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 10 }]}>
+                  <Text style={{ fontSize: 14, color: colors.ink, fontFamily: fonts.bodySemiBold }}>
+                    New Event
+                  </Text>
+                  <TextInput
+                    value={newTitle}
+                    onChangeText={setNewTitle}
+                    placeholder="Event title (e.g. Studio Test Wedding)"
+                    placeholderTextColor={colors.inkMuted}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: colors.borderStrong,
+                      borderRadius: 10,
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      backgroundColor: colors.canvas,
+                      color: colors.ink,
+                      fontFamily: fonts.body,
+                    }}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      value={newDate}
+                      onChangeText={setNewDate}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.inkMuted}
+                      style={{
+                        flex: 1,
+                        borderWidth: 1,
+                        borderColor: colors.borderStrong,
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        backgroundColor: colors.canvas,
+                        color: colors.ink,
+                        fontFamily: fonts.body,
+                      }}
+                    />
+                    <TextInput
+                      value={newCategory}
+                      onChangeText={setNewCategory}
+                      placeholder="Category"
+                      placeholderTextColor={colors.inkMuted}
+                      style={{
+                        flex: 1,
+                        borderWidth: 1,
+                        borderColor: colors.borderStrong,
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        backgroundColor: colors.canvas,
+                        color: colors.ink,
+                        fontFamily: fonts.body,
+                      }}
+                    />
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: colors.ink, fontFamily: fonts.body }}>Public discovery</Text>
+                    <Switch value={newIsPublic} onValueChange={setNewIsPublic} />
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: colors.ink, fontFamily: fonts.body }}>Allow Guest uploads</Text>
+                    <Switch value={newAllowGuestUploads} onValueChange={setNewAllowGuestUploads} />
+                  </View>
+                  {createEventError ? (
+                    <Text style={{ fontSize: 12, color: colors.danger, fontFamily: fonts.bodyMedium }}>
+                      {createEventError}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    disabled={creatingEvent}
+                    onPress={() => void handleCreateEvent()}
+                    style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: creatingEvent ? 0.6 : 1 }]}>
+                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                      {creatingEvent ? 'Creating…' : 'Save Event'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
               <TextInput
                 value={eventSearch}
                 onChangeText={setEventSearch}

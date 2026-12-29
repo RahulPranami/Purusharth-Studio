@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
+import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { BottomTabInset, brand, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { CATEGORY_HIGHLIGHTS } from '@/data/mock-data';
@@ -22,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 export default function EventsHomeScreen() {
   const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
-  const { events, unreadCount } = useStudio();
+  const { events, unreadCount, dataLoading, dataError, refreshData } = useStudio();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGrid, setIsGrid] = useState(false);
@@ -216,7 +217,32 @@ export default function EventsHomeScreen() {
             </Text>
           </View>
 
-          {filteredEvents.length === 0 ? (
+          {dataLoading ? (
+            <View style={{ gap: 12 }}>
+              <SkeletonShimmer style={{ height: 180, borderRadius: 20 }} />
+              <SkeletonShimmer style={{ height: 180, borderRadius: 20 }} />
+            </View>
+          ) : dataError ? (
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}>
+              <Text style={[styles.emptyTitle, { fontFamily: fonts.display }, { color: colors.ink }]}>
+                Unable to load galleries
+              </Text>
+              <Text style={[styles.emptySubtitle, { fontFamily: fonts.body }, { color: colors.danger }]}>
+                {dataError}
+              </Text>
+              <Pressable
+                onPress={() => void refreshData()}
+                style={[styles.resetPill, { borderColor: colors.borderStrong }]}>
+                <Text style={[styles.resetPillText, { fontFamily: fonts.bodyMedium }, { color: colors.primary }]}>
+                  Retry
+                </Text>
+              </Pressable>
+            </View>
+          ) : filteredEvents.length === 0 ? (
             <View
               style={[
                 styles.emptyCard,

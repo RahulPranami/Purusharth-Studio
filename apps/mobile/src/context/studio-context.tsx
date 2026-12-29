@@ -1,12 +1,15 @@
+import { useAuth, useUser } from '@clerk/expo';
 import * as SecureStore from 'expo-secure-store';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   DEFAULT_GUEST_QUOTA_BYTES,
   approvePhotoTransition,
+  createEventSchema,
   createSubmissionLifecycleRecord,
   createUploadSubmission,
   eventCodeSchema,
+  formatIsoDateLabel,
   isDistinctSelfie,
   purgeExpiredPhotoTransition,
   rejectPhotoTransition,
@@ -19,27 +22,24 @@ import {
   FONT_THEMES,
   FontThemeId,
 } from '@/constants/font-themes';
-import { cloudApi } from '@/lib/api';
 import {
   AuditLogEntry,
   DemoRole,
   EventAccessRole,
+  EventParticipant,
   EventPhoto,
-  FACE_MATCH_PHOTOS,
   FamilyFace,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_EVENTS,
-  INITIAL_FAMILY_FACES,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_PARTICIPANTS,
-  INITIAL_PHOTOS,
-  INITIAL_UPLOAD_QUEUE,
-  JOINABLE_EVENT,
-  normalizeToFourRole,
   NotificationItem,
+  normalizeToFourRole,
   StudioEvent,
   UploadQueueItem,
 } from '@/data/mock-data';
+import { resolveR2MediaUrl } from '@/lib/analyzer';
+import {
+  createClerkSupabaseClient,
+  isSupabaseConfigured,
+  mobileSupabaseData,
+} from '@/lib/supabase';
 
 function eventPhotoToRawDbRow(photo: EventPhoto): RawDbPhotoRow {
   return {
@@ -73,9 +73,6 @@ function eventPhotoToRawDbRow(photo: EventPhoto): RawDbPhotoRow {
 const FONT_STORAGE_KEY = 'purusharth_font_theme';
 const THEME_STORAGE_KEY = 'purusharth_gallery_theme';
 const DEMO_ROLE_KEY = 'purusharth_demo_role';
-const FAVORITES_KEY = 'purusharth_favourites';
-const JOINED_EVENTS_KEY = 'purusharth_joined_events';
-const READ_NOTIFS_KEY = 'purusharth_read_notifs';
 const PHOTOS_STORAGE_KEY = 'purusharth_photos_v1';
 const FACE_CONSENT_KEY = 'purusharth_face_consent_v1';
 const FACE_DECISIONS_KEY = 'purusharth_face_decisions_v1';
@@ -109,6 +106,18 @@ function nowTimeLabel() {
   return 'Just now';
 }
 
+function generateUuid(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c && typeof c.randomUUID === 'function') {
+    return c.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = ch === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 type StudioContextValue = {
   events: StudioEvent[];
   photos: EventPhoto[];
@@ -134,6 +143,9 @@ type StudioContextValue = {
   queuePaused: boolean;
   unreadCount: number;
   pendingCount: number;
+  dataLoading: boolean;
+  dataError: string | null;
+  refreshData: () => Promise<void>;
   toggleFavourite: (photoId: string) => void;
   bulkFavourite: (photoIds: string[]) => void;
   toggleAlbumPick: (photoId: string) => void;
@@ -151,8 +163,19 @@ type StudioContextValue = {
   confirmFaceMatch: (photoId: string) => void;
   reportIncorrectFaceMatch: (photoId: string) => void;
   setEventFaceLabel: (eventId: string, photoId: string, label: string) => void;
-  joinEventByCode: (code: string) => StudioEvent | null;
-  updateEvent: (id: string, patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'allowGuestUploads' | 'destination' | 'isPublic'>>) => void;
+  createEvent: (input: {
+    title: string;
+    date: string;
+    category: string;
+    isPublic?: boolean;
+    allowGuestUploads?: boolean;
+    destination?: StudioEvent['destination'];
+  }) => Promise<{ ok: boolean; event?: StudioEvent; error?: string }>;
+  joinEventByCode: (code: string) => Promise<StudioEvent | null>;
+  updateEvent: (
+    id: string,
+    patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'allowGuestUploads' | 'destination' | 'isPublic'>>
+  ) => Promise<{ ok: boolean; error?: string }>;
   addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => void;
   changeParticipantRole: (participantId: string, role: EventAccessRole) => void;
   updateUserQuota: (participantId: string, quotaMb: number | null) => void;
@@ -161,8 +184,8 @@ type StudioContextValue = {
     caption: string,
     category: string,
     uploaderName: string,
-    options?: { uri?: string; sizeMb?: number }
-  ) => EventPhoto;
+    options?: { uri?: string; sizeMb?: number; storageKeyPending?: string; mimeType?: string; fileSizeBytes?: number; filename?: string }
+  ) => Promise<EventPhoto>;
   approvePhoto: (photoId: string) => void;
   batchApprovePhotos: (photoIds: string[]) => void;
   rejectPhoto: (photoId: string, reason: string) => void;
@@ -180,20 +203,25 @@ type StudioContextValue = {
   simulateQueueTick: () => void;
 };
 
-type EventParticipantWithEvent = (typeof INITIAL_PARTICIPANTS)[number];
+type EventParticipantWithEvent = EventParticipant;
 
 const StudioContext = createContext<StudioContextValue | null>(null);
 
 export function StudioProvider({ children }: { children: React.ReactNode }) {
-  const [events, setEvents] = useState<StudioEvent[]>(INITIAL_EVENTS);
-  const [photos, setPhotos] = useState<EventPhoto[]>(INITIAL_PHOTOS);
-  const [favouriteIds, setFavouriteIds] = useState<string[]>(['p1', 'p3', 'p8', 'p13']);
-  const [albumPickIds, setAlbumPickIds] = useState<string[]>(['p1', 'p3', 'p8']);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
-  const [familyFaces, setFamilyFaces] = useState<FamilyFace[]>(INITIAL_FAMILY_FACES);
-  const [participants, setParticipants] = useState<EventParticipantWithEvent[]>(INITIAL_PARTICIPANTS);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
-  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>(INITIAL_UPLOAD_QUEUE);
+  const { getToken, userId, isSignedIn } = useAuth();
+  const { user } = useUser();
+
+  const [events, setEvents] = useState<StudioEvent[]>([]);
+  const [photos, setPhotos] = useState<EventPhoto[]>([]);
+  const [favouriteIds, setFavouriteIds] = useState<string[]>([]);
+  const [albumPickIds, setAlbumPickIds] = useState<string[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [familyFaces, setFamilyFaces] = useState<FamilyFace[]>([]);
+  const [participants, setParticipants] = useState<EventParticipantWithEvent[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const [dataLoading, setDataLoading] = useState<boolean>(true);
+  const [dataError, setDataError] = useState<string | null>(null);
 
   const [downloadOriginal, setDownloadOriginal] = useState(true);
   const [galleryTheme, setGalleryThemeState] = useState<'light' | 'dark'>('light');
@@ -208,6 +236,43 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [faceMatchDecisions, setFaceMatchDecisions] = useState<Record<string, FaceMatchDecision>>({});
   const [eventFaceLabels, setEventFaceLabels] = useState<Record<string, string>>({});
 
+  const refreshData = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setDataError('Supabase is not configured (set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY).');
+      setDataLoading(false);
+      return;
+    }
+    setDataLoading(true);
+    setDataError(null);
+    try {
+      const client = createClerkSupabaseClient(getToken);
+      if (isSignedIn && userId) {
+        const fullName = user?.fullName || user?.firstName || 'Purusharth Guest';
+        const email = user?.primaryEmailAddress?.emailAddress ?? null;
+        await mobileSupabaseData.ensureProfile(client, {
+          id: userId,
+          fullName,
+          email,
+          avatarUrl: user?.imageUrl ?? null,
+        });
+      }
+      const data = await mobileSupabaseData.loadBootstrap(client, userId ?? null);
+      setEvents(data.events);
+      setPhotos(data.photos);
+      setParticipants(data.participants);
+      setFavouriteIds(data.favouriteIds);
+      setAlbumPickIds(data.albumPickIds);
+      setNotifications(data.notifications);
+      setAuditLogs(data.auditLogs);
+      setAutoApproveStaff(data.policies.autoApproveStaff);
+      setEnforceUploadLimits(data.policies.enforceUploadLimits);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'Unable to load records from Supabase.');
+    } finally {
+      setDataLoading(false);
+    }
+  }, [getToken, isSignedIn, userId, user]);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -215,26 +280,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         savedFont,
         savedTheme,
         savedRole,
-        savedFavs,
-        savedJoined,
-        savedReadNotifs,
-        savedPhotos,
         savedFaceConsent,
         savedFaceDecisions,
         savedFaceLabels,
-        savedFamilyFaces,
       ] = await Promise.all([
         readPref(FONT_STORAGE_KEY),
         readPref(THEME_STORAGE_KEY),
         readPref(DEMO_ROLE_KEY),
-        readPref(FAVORITES_KEY),
-        readPref(JOINED_EVENTS_KEY),
-        readPref(READ_NOTIFS_KEY),
-        readPref(PHOTOS_STORAGE_KEY),
         readPref(FACE_CONSENT_KEY),
         readPref(FACE_DECISIONS_KEY),
         readPref(EVENT_FACE_LABELS_KEY),
-        readPref(FAMILY_FACES_KEY),
       ]);
       if (!active) return;
       if (savedFont && FONT_THEMES.some((t) => t.id === savedFont)) {
@@ -245,43 +300,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
       if (savedRole === 'owner' || savedRole === 'staff' || savedRole === 'client') {
         setDemoRoleState(savedRole);
-      }
-      if (savedFavs) {
-        try {
-          const parsed = JSON.parse(savedFavs);
-          if (Array.isArray(parsed)) setFavouriteIds(parsed);
-        } catch {
-          // ignore malformed preference
-        }
-      }
-      if (savedJoined) {
-        try {
-          const parsed = JSON.parse(savedJoined) as StudioEvent[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setEvents((prev) => {
-              const seen = new Set(parsed.map((e) => e.id));
-              return [...parsed, ...prev.filter((e) => !seen.has(e.id))];
-            });
-          }
-        } catch {
-          // ignore malformed joined events
-        }
-      }
-      if (savedReadNotifs) {
-        try {
-          const readIds = new Set(JSON.parse(savedReadNotifs) as string[]);
-          setNotifications((prev) => prev.map((n) => (readIds.has(n.id) ? { ...n, unread: false } : n)));
-        } catch {
-          // ignore malformed read notifs
-        }
-      }
-      if (savedPhotos) {
-        try {
-          const parsed = JSON.parse(savedPhotos) as EventPhoto[];
-          if (Array.isArray(parsed) && parsed.length > 0) setPhotos(parsed);
-        } catch {
-          // ignore malformed photos
-        }
       }
       if (savedFaceConsent === 'true') setFaceConsentAcceptedState(true);
       if (savedFaceDecisions) {
@@ -300,83 +318,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           // ignore
         }
       }
-      if (savedFamilyFaces) {
-        try {
-          const parsed = JSON.parse(savedFamilyFaces) as FamilyFace[];
-          if (Array.isArray(parsed) && parsed.length > 0) setFamilyFaces(parsed);
-        } catch {
-          // ignore
-        }
-      }
-
-      // Hydrate live state from Cloudflare D1 + R2 when online
-      const remote = await cloudApi.bootstrap();
-      if (!active || !remote) return;
-      if (Array.isArray(remote.events) && remote.events.length > 0) {
-        setEvents(
-          remote.events.map((e) => ({
-            id: String(e.id),
-            code: String(e.code),
-            title: String(e.title),
-            date: String(e.date),
-            category: String(e.category),
-            photoCount: Number(e.photo_count ?? 0),
-            accessLabel: (e.access_label as EventAccessRole) ?? 'Guest Access',
-            newPhotosCount: Number(e.new_photos_count ?? 0) || undefined,
-            lastUpdated: String(e.last_updated ?? 'Updated recently'),
-            coverUrl: String(e.cover_url),
-            avatarUrl: String(e.avatar_url),
-            matchedCount: Number(e.matched_count ?? 0),
-            allowGuestUploads: Boolean(e.allow_guest_uploads),
-            destination: (e.destination as StudioEvent['destination']) ?? 'Both',
-            nasStatus: (e.nas_status as StudioEvent['nasStatus']) ?? 'Online',
-            isPublic:
-              e.is_public !== undefined
-                ? Boolean(e.is_public)
-                : String(e.id) === 'parth-prashansha',
-          }))
-        );
-      }
-      if (Array.isArray(remote.photos) && remote.photos.length > 0) {
-        setPhotos(
-          remote.photos.map((p) => ({
-            id: String(p.id),
-            eventId: String(p.event_id),
-            url: String(p.url),
-            caption: String(p.caption),
-            category: String(p.category),
-            dateGroup: String(p.date_group),
-            matchedFace: Boolean(p.matched_face),
-            albumPick: Boolean(p.album_pick),
-            moderationStatus: (p.moderation_status as EventPhoto['moderationStatus']) ?? 'approved',
-            rejectionReason: p.rejection_reason ? String(p.rejection_reason) : undefined,
-            uploadedBy: String(p.uploaded_by ?? 'Purusharth Studio'),
-            countsTowardUserQuota: Boolean(p.counts_toward_user_quota),
-            sizeMb: Number(p.size_mb ?? 0),
-          }))
-        );
-      }
-      if (Array.isArray(remote.favouriteIds)) {
-        setFavouriteIds(remote.favouriteIds);
-      }
-      if (remote.policies) {
-        if (typeof remote.policies.auto_approve_staff === 'boolean') {
-          setAutoApproveStaff(remote.policies.auto_approve_staff);
-        }
-        if (typeof remote.policies.enforce_upload_limits === 'boolean') {
-          setEnforceUploadLimits(remote.policies.enforce_upload_limits);
-        }
-        if (typeof remote.policies.wifi_only_uploads === 'boolean') {
-          setWifiOnlyUploads(remote.policies.wifi_only_uploads);
-        }
-      }
+      await refreshData();
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshData]);
 
-  const appendLog = (entry: Omit<AuditLogEntry, 'id' | 'createdAt' | 'actor'>) => {
+  const appendLog = useCallback((entry: Omit<AuditLogEntry, 'id' | 'createdAt' | 'actor'>) => {
     const actor =
       demoRole === 'owner'
         ? 'Dhaval Kakadiya'
@@ -392,25 +341,41 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       },
       ...prev,
     ]);
-  };
+  }, [demoRole]);
 
   const value = useMemo<StudioContextValue>(() => {
-    const persistFavs = (next: string[]) => {
-      void writePref(FAVORITES_KEY, JSON.stringify(next));
-      return next;
-    };
-
     const toggleFavourite = (photoId: string) => {
-      void cloudApi.toggleFavourite(photoId);
+      if (!isSupabaseConfigured() || !userId) {
+        setDataError('Sign in to save favourites.');
+        return;
+      }
+      const wasFav = favouriteIds.includes(photoId);
       setFavouriteIds((prev) =>
-        persistFavs(
-          prev.includes(photoId) ? prev.filter((id) => id !== photoId) : [...prev, photoId]
-        )
+        wasFav ? prev.filter((id) => id !== photoId) : [...prev, photoId]
       );
+      const client = createClerkSupabaseClient(getToken);
+      void mobileSupabaseData.toggleFavouriteRecord(client, userId, photoId, wasFav).catch((err) => {
+        setFavouriteIds((prev) => wasFav
+          ? Array.from(new Set([...prev, photoId]))
+          : prev.filter((id) => id !== photoId));
+        setDataError(err instanceof Error ? err.message : 'Unable to save favourite.');
+      });
     };
 
     const bulkFavourite = (photoIds: string[]) => {
-      setFavouriteIds((prev) => persistFavs(Array.from(new Set([...prev, ...photoIds]))));
+      if (!isSupabaseConfigured() || !userId) {
+        setDataError('Sign in to save favourites.');
+        return;
+      }
+      const newIds = Array.from(new Set(photoIds)).filter((id) => !favouriteIds.includes(id));
+      setFavouriteIds((prev) => Array.from(new Set([...prev, ...newIds])));
+      const client = createClerkSupabaseClient(getToken);
+      for (const id of newIds) {
+        void mobileSupabaseData.toggleFavouriteRecord(client, userId, id, false).catch((err) => {
+          setFavouriteIds((prev) => prev.filter((item) => item !== id));
+          setDataError(err instanceof Error ? err.message : 'Unable to save favourite.');
+        });
+      }
     };
 
     const toggleAlbumPick = (photoId: string) => {
@@ -424,23 +389,27 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const markAllNotificationsRead = () => {
-      void cloudApi.markAllNotificationsRead();
-      setNotifications((prev) => {
-        const next = prev.map((n) => ({ ...n, unread: false }));
-        void writePref(READ_NOTIFS_KEY, JSON.stringify(next.map((n) => n.id)));
-        return next;
-      });
+      const ids = notifications.filter((n) => n.unread).map((n) => n.id);
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.markNotificationsRead(client, userId, ids).catch((err) => {
+          setNotifications((prev) => prev.map((n) => ids.includes(n.id) ? { ...n, unread: true } : n));
+          setDataError(err instanceof Error ? err.message : 'Unable to update notifications.');
+        });
+      }
     };
 
     const markNotificationRead = (id: string) => {
-      setNotifications((prev) => {
-        const next = prev.map((n) => (n.id === id ? { ...n, unread: false } : n));
-        void writePref(
-          READ_NOTIFS_KEY,
-          JSON.stringify(next.filter((n) => !n.unread).map((n) => n.id))
-        );
-        return next;
-      });
+      if (!notifications.some((n) => n.id === id && n.unread)) return;
+      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, unread: false } : n));
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.markNotificationsRead(client, userId, [id]).catch((err) => {
+          setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, unread: true } : n));
+          setDataError(err instanceof Error ? err.message : 'Unable to update notification.');
+        });
+      }
     };
 
     const toggleFamilyAutoMatch = (id: string) => {
@@ -465,7 +434,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         relation,
         matchedPhotos: 0,
         subtitle: 'Scanning event galleries...',
-        avatarUrl: options?.avatarUrl || INITIAL_FAMILY_FACES[1].avatarUrl,
+        avatarUrl: options?.avatarUrl || '',
         autoMatch: true,
         selfieSignature: options?.selfieSignature,
       };
@@ -519,45 +488,152 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const joinEventByCode = (rawCode: string): StudioEvent | null => {
+    const createEvent: StudioContextValue['createEvent'] = async (input) => {
+      const parsed = createEventSchema.safeParse({
+        title: input.title,
+        date: input.date,
+        category: input.category,
+        isPublic: input.isPublic ?? false,
+        allowGuestUploads: input.allowGuestUploads ?? true,
+        destination: input.destination ?? 'Both',
+      });
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: parsed.error.issues[0]?.message ?? 'Please enter valid event details.',
+        };
+      }
+      const { title, date, category, isPublic, allowGuestUploads, destination } = parsed.data;
+      const id = generateUuid();
+      const slugBase = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40);
+      const slug = `${slugBase || 'event'}-${Math.random().toString(36).slice(2, 6)}`;
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let inviteCode = '';
+      for (let i = 0; i < 6; i += 1) {
+        inviteCode += alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+
+      if (isSupabaseConfigured()) {
+        if (!userId) {
+          return { ok: false, error: 'Sign in required to create an event.' };
+        }
+        try {
+          const client = createClerkSupabaseClient(getToken);
+          await mobileSupabaseData.createEventRecord(client, {
+            id,
+            slug,
+            title,
+            eventDate: date,
+            category,
+            inviteCode,
+            isPublic,
+            allowGuestUploads,
+            createdBy: userId,
+          });
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unable to create event in database.',
+          };
+        }
+      }
+
+      const newEvent: StudioEvent = {
+        id,
+        code: inviteCode,
+        title,
+        date,
+        eventDateIso: date,
+        category,
+        photoCount: 0,
+        accessLabel: 'Admin',
+        lastUpdated: 'Just now',
+        coverUrl: '',
+        avatarUrl: '',
+        matchedCount: 0,
+        allowGuestUploads,
+        destination,
+        nasStatus: 'Online',
+        isPublic,
+      };
+      setEvents((prev) => [newEvent, ...prev]);
+      appendLog({
+        action: 'event_update',
+        targetType: 'event',
+        targetId: id,
+        summary: `Created event "${title}" (${inviteCode})`,
+      });
+      return { ok: true, event: newEvent };
+    };
+
+    const joinEventByCode = async (rawCode: string): Promise<StudioEvent | null> => {
       const parsed = eventCodeSchema.safeParse(rawCode);
       if (!parsed.success) return null;
       const normalized = parsed.data;
-      void cloudApi.joinEvent(normalized);
-      const existing = events.find((e) => e.code.toUpperCase() === normalized);
-      if (existing) return existing;
-      const newEvent: StudioEvent =
-        normalized === JOINABLE_EVENT.code
-          ? JOINABLE_EVENT
-          : {
-              ...JOINABLE_EVENT,
-              id: `event-${normalized.toLowerCase()}`,
-              code: normalized,
-              title: normalized === 'OXSUB0' ? 'Vidhi & Raj' : `Event ${normalized}`,
-            };
-      setEvents((prev) => {
-        const next = [newEvent, ...prev];
-        void readPref(JOINED_EVENTS_KEY).then((raw) => {
-          try {
-            const existingJoined = raw ? (JSON.parse(raw) as StudioEvent[]) : [];
-            void writePref(JOINED_EVENTS_KEY, JSON.stringify([newEvent, ...existingJoined]));
-          } catch {
-            void writePref(JOINED_EVENTS_KEY, JSON.stringify([newEvent]));
-          }
-        });
-        return next;
-      });
-      return newEvent;
+      if (!isSupabaseConfigured() || !userId) throw new Error('Sign in to join an event.');
+      const client = createClerkSupabaseClient(getToken);
+      const foundId = await mobileSupabaseData.joinEventByCodeRecord(client, normalized, userId);
+      if (!foundId) return null;
+      const data = await mobileSupabaseData.loadBootstrap(client, userId);
+      setEvents(data.events);
+      void refreshData();
+      return data.events.find((event) => event.id === foundId) ?? null;
     };
 
-    const updateEvent: StudioContextValue['updateEvent'] = (id, patch) => {
-      setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    const updateEvent: StudioContextValue['updateEvent'] = async (id, patch) => {
+      const existing = events.find((e) => e.id === id);
+      if (!existing) return { ok: false, error: 'Event not found.' };
+      if (!isSupabaseConfigured() || !userId) {
+        return { ok: false, error: 'Sign in to save event settings to the database.' };
+      }
+      if (patch.coverUrl !== undefined || patch.destination !== undefined) {
+        return { ok: false, error: 'This setting is not available in the database.' };
+      }
+      const isoDate = patch.date?.trim();
+      if (isoDate !== undefined && (
+        !/^\d{4}-\d{2}-\d{2}$/.test(isoDate) ||
+        !Number.isFinite(Date.parse(isoDate)) ||
+        new Date(isoDate).toISOString().slice(0, 10) !== isoDate
+      )) return { ok: false, error: 'Enter a valid event date in YYYY-MM-DD format.' };
+
+      try {
+          const client = createClerkSupabaseClient(getToken);
+          await mobileSupabaseData.updateEventRecord(client, id, {
+            title: patch.title,
+            eventDate: isoDate,
+            allowGuestUploads: patch.allowGuestUploads,
+            isPublic: patch.isPublic,
+          });
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to save event settings.',
+        };
+      }
+
+      setEvents((prev) =>
+        prev.map((e) =>
+          e.id === id
+            ? {
+                ...e,
+                ...patch,
+                date: isoDate ? formatIsoDateLabel(isoDate) : e.date,
+                eventDateIso: isoDate ?? e.eventDateIso,
+              }
+            : e
+        )
+      );
       appendLog({
         action: 'event_update',
         targetType: 'event',
         targetId: id,
         summary: `Updated event settings for ${id}`,
       });
+      return { ok: true };
     };
 
     const addParticipant: StudioContextValue['addParticipant'] = (eventId, name, email, role) => {
@@ -567,7 +643,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         role,
-        avatarUrl: INITIAL_FAMILY_FACES[0].avatarUrl,
+        avatarUrl: '',
         joinedDate: 'Today',
         photosUploaded: 0,
         usedMb: 0,
@@ -616,7 +692,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const submitGuestUpload: StudioContextValue['submitGuestUpload'] = (
+    const submitGuestUpload: StudioContextValue['submitGuestUpload'] = async (
       eventId,
       caption,
       category,
@@ -625,9 +701,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     ) => {
       const actorRole = normalizeToFourRole(demoRole);
       const isStaff = actorRole === 'Studio Admin' || actorRole === 'Studio Staff';
-      const id = `up-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const id = generateUuid();
       const sizeMb = options?.sizeMb ?? 4.2;
-      const sizeBytes = Math.round(sizeMb * 1_000_000);
+      const sizeBytes = options?.fileSizeBytes ?? Math.round(sizeMb * 1_000_000);
+      const mimeType = options?.mimeType || 'image/jpeg';
       const matchingParticipant = participants.find(
         (p) => p.eventId === eventId && p.name === uploaderName
       );
@@ -641,12 +718,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         {
           id,
           eventId,
-          filename: `${caption.trim() || 'Uploaded Moment'}.jpg`,
+          filename: options?.filename || `${caption.trim() || 'Uploaded Moment'}.jpg`,
           caption: caption.trim() || 'Uploaded Moment',
           category,
-          mimeType: 'image/jpeg',
+          mimeType,
           fileSizeBytes: sizeBytes,
-          uploadedBy: uploaderName,
+          uploadedBy: userId || uploaderName,
           uploadedByRole: actorRole,
           countsTowardUserQuota: !isStaff,
         },
@@ -661,10 +738,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         policy: { autoApproveStaff, quarantineRetentionDays: 30 },
         source: isStaff ? 'studio_mobile' : 'guest',
       });
+      const resolvedUrl = options?.storageKeyPending
+        ? resolveR2MediaUrl(options.storageKeyPending)
+        : options?.uri || '';
       const newPhoto: EventPhoto = {
         id,
         eventId,
-        url: options?.uri || INITIAL_PHOTOS[0].url,
+        url: resolvedUrl,
         caption: submission.caption,
         category,
         dateGroup: 'Today',
@@ -681,12 +761,23 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         reviewedBy: record.photo.reviewed_by ?? undefined,
         reviewedAt: record.photo.reviewed_at ?? undefined,
       };
-      setPhotos((prev) => {
-        const next = [newPhoto, ...prev];
-        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
-        return next;
+      if (!isSupabaseConfigured() || !userId || !options?.storageKeyPending) {
+        throw new Error('Sign in and upload a real photo before saving the submission.');
+      }
+      const client = createClerkSupabaseClient(getToken);
+      await mobileSupabaseData.createPhotoRecord(client, {
+            id,
+            eventId,
+            uploadedBy: userId,
+            filename: submission.filename,
+            mimeType,
+            fileSizeBytes: sizeBytes,
+            storageKeyPending: options?.storageKeyPending ?? null,
+            moderationStatus: record.photo.moderation_status,
+            countsTowardUserQuota: record.photo.counts_toward_user_quota,
+            purgeAfter: record.photo.purge_after,
       });
-      void cloudApi.uploadPhoto({ eventId, caption: newPhoto.caption, category }, demoRole);
+      setPhotos((prev) => [newPhoto, ...prev]);
       appendLog({
         action: 'upload',
         targetType: 'photo',
@@ -700,11 +791,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const approvePhoto = (photoId: string) => {
-      void cloudApi.approvePhoto(photoId, demoRole);
       const target = photos.find((p) => p.id === photoId);
       const nowIso = new Date().toISOString();
-      setPhotos((prev) => {
-        const next = prev.map((p) => {
+      setPhotos((prev) =>
+        prev.map((p) => {
           if (p.id !== photoId) return p;
           const baseRow = eventPhotoToRawDbRow(p);
           const rowToApprove =
@@ -713,7 +803,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               : baseRow;
           const { photo: approved, queuedJobs } = approvePhotoTransition(
             rowToApprove,
-            demoRole,
+            userId || demoRole,
             nowIso
           );
           return {
@@ -726,10 +816,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             reviewedBy: approved.reviewed_by ?? undefined,
             reviewedAt: approved.reviewed_at ?? undefined,
           };
-        });
-        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+        })
+      );
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.approvePhotoRecord(client, photoId, userId, nowIso);
+      }
       if (target) {
         appendLog({
           action: 'approve',
@@ -741,7 +833,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const batchApprovePhotos = (photoIds: string[]) => {
-      void cloudApi.batchApprove(demoRole);
       const nowIso = new Date().toISOString();
       setPhotos((prev) => {
         const next = prev.map((p) => {
@@ -776,16 +867,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const rejectPhoto = (photoId: string, reason: string) => {
-      void cloudApi.rejectPhoto(photoId, reason, demoRole);
       const target = photos.find((p) => p.id === photoId);
       const nowIso = new Date().toISOString();
-      setPhotos((prev) => {
-        const next = prev.map((p) => {
+      let purgeAfter: string | null = null;
+      setPhotos((prev) =>
+        prev.map((p) => {
           if (p.id !== photoId) return p;
-          const rejected = rejectPhotoTransition(eventPhotoToRawDbRow(p), demoRole, reason, {
+          const rejected = rejectPhotoTransition(eventPhotoToRawDbRow(p), userId || demoRole, reason, {
             nowIso,
             quarantineRetentionDays: 30,
           });
+          purgeAfter = rejected.purge_after;
           return {
             ...p,
             moderationStatus: rejected.moderation_status,
@@ -796,10 +888,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             reviewedBy: rejected.reviewed_by ?? undefined,
             reviewedAt: rejected.reviewed_at ?? undefined,
           };
-        });
-        void writePref(PHOTOS_STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+        })
+      );
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.rejectPhotoRecord(client, photoId, userId, reason, purgeAfter, nowIso);
+      }
       if (target) {
         appendLog({
           action: 'reject',
@@ -885,10 +979,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const deletePhoto = (photoId: string) => {
-      void cloudApi.deletePhoto(photoId, demoRole);
       const target = photos.find((p) => p.id === photoId);
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
-      setFavouriteIds((prev) => persistFavs(prev.filter((id) => id !== photoId)));
+      setFavouriteIds((prev) => prev.filter((id) => id !== photoId));
       if (target) {
         appendLog({
           action: 'delete',
@@ -932,7 +1025,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     return {
       events,
       photos,
-      faceMatchPhotos: FACE_MATCH_PHOTOS,
+      faceMatchPhotos: [],
       favouriteIds,
       albumPickIds,
       notifications,
@@ -954,6 +1047,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       queuePaused,
       unreadCount: notifications.filter((n) => n.unread).length,
       pendingCount: photos.filter((p) => p.moderationStatus === 'pending').length,
+      dataLoading,
+      dataError,
+      refreshData,
       toggleFavourite,
       bulkFavourite,
       toggleAlbumPick,
@@ -967,6 +1063,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       confirmFaceMatch,
       reportIncorrectFaceMatch,
       setEventFaceLabel,
+      createEvent,
       joinEventByCode,
       updateEvent,
       addParticipant,
@@ -1011,6 +1108,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     enforceUploadLimits,
     wifiOnlyUploads,
     queuePaused,
+    dataLoading,
+    dataError,
+    refreshData,
+    appendLog,
+    getToken,
+    userId,
   ]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;

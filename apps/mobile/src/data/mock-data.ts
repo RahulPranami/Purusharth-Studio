@@ -40,6 +40,7 @@ export type StudioEvent = {
   code: string;
   title: string;
   date: string;
+  eventDateIso?: string;
   category: string;
   photoCount: number;
   accessLabel: EventAccessRole;
