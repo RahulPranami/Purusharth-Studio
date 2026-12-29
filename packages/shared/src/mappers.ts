@@ -271,6 +271,7 @@ export function mapDbPhotoToStudioPhoto(
     countsTowardUserQuota: row.counts_toward_user_quota,
     sizeBytes: row.file_size_bytes,
     qualityFlag: row.quality_flag ?? undefined,
+    originalLocation: row.original_location,
   };
 }
 
@@ -301,16 +302,17 @@ export function mapDbNotificationToStudioNotification(
 }
 
 export function mapDbPhotosToStorageSummary(
-  rows: readonly Pick<
+  rows: readonly (Pick<
     RawDbPhotoRow,
     "counts_toward_user_quota" | "moderation_status" | "file_size_bytes"
-  >[]
+  > & { original_location?: RawDbPhotoRow["original_location"] })[]
 ): StudioStorageSummary {
   return summarizeStudioStorage(
     rows.map((row) => ({
       countsTowardUserQuota: row.counts_toward_user_quota,
       moderationStatus: row.moderation_status,
       sizeBytes: row.file_size_bytes,
+      originalLocation: row.original_location,
     }))
   );
 }

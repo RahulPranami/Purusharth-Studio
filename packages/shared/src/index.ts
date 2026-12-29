@@ -3,6 +3,7 @@ export * from "./schemas";
 export * from "./permissions";
 export * from "./quotas";
 export * from "./zipLimits";
+export * from "./mediaLifecycle";
 export * from "./mappers";
 export * from "./repository";
 export * from "./mockRepository";

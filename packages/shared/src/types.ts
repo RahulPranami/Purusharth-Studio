@@ -4,6 +4,7 @@ import type { HighlightCategory } from "@purusharth/tokens";
 export type Role = "Guest" | "Admin" | "Studio Staff" | "Studio Admin";
 
 export type ModerationStatus = "pending" | "approved" | "rejected";
+export type OriginalLocation = "r2_pending" | "nas_synced" | "purged";
 export type EventStatus = "live" | "indexing" | "delivered" | "archived";
 export type UploadDestination = "Cloud R2" | "Studio NAS Sync" | "Both";
 export type QualityFlag = "sharp" | "blurry" | "duplicate";
@@ -42,6 +43,7 @@ export interface StudioPhoto {
   countsTowardUserQuota: boolean;
   sizeBytes: number;
   qualityFlag?: QualityFlag;
+  originalLocation?: OriginalLocation;
 }
 
 export interface EventParticipant {
