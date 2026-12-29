@@ -66,7 +66,7 @@ export interface FamilyFace {
 
 export interface StudioNotification {
   id: string;
-  eventId: string;
+  eventId: string | null;
   title: string;
   eventTitle: string;
   timeAgo: string;
