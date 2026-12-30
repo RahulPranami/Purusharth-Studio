@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   roleText: { fontSize: 11 },
   footer: { paddingTop: 12 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(26, 22, 21, 0.5)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 },
+  sheet: { width: '100%', maxWidth: MaxContentWidth, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { fontSize: 24 },
   sheetSub: { fontSize: 13 },

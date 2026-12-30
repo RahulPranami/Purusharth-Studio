@@ -69,7 +69,11 @@ function buildUploadFormData(
 }
 
 export function resolveR2MediaUrl(imageKey: string): string {
-  const cleanKey = imageKey.replace(/^\/+/, '');
+  const trimmed = imageKey.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const cleanKey = trimmed.replace(/^\/+/, '');
   const encodedPath = cleanKey.split('/').map(encodeURIComponent).join('/');
   return `${API_BASE_URL.replace(/\/+$/, '')}/media/${encodedPath}`;
 }
