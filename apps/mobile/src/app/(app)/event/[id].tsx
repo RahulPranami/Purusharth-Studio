@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { canManageParticipants } from '@purusharth/shared';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -294,6 +295,52 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               )}
             </View>
 
+            {/* Event Cover Photo Hero */}
+            {event.coverUrl ? (
+              <View
+                style={[
+                  Shadows.card,
+                  {
+                    height: 196,
+                    borderRadius: 20,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceLow,
+                    position: 'relative',
+                  },
+                ]}>
+                <Image
+                  source={{ uri: event.coverUrl }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  transition={250}
+                />
+                <LinearGradient
+                  colors={['rgba(26,22,21,0)', 'rgba(26,22,21,0.72)']}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    paddingHorizontal: 16,
+                    paddingVertical: 14,
+                    flexDirection: 'row',
+                    alignItems: 'flex-end',
+                    justifyContent: 'space-between',
+                  }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFFFFF' }}>
+                      {event.title}
+                    </Text>
+                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(248,246,241,0.85)' }}>
+                      {event.date} · {eventPhotos.length} {eventPhotos.length === 1 ? 'Photo' : 'Photos'}
+                    </Text>
+                  </View>
+                </LinearGradient>
+              </View>
+            ) : null}
+
             {/* Background Upload Progress Banner */}
             {activeUploads.length > 0 && (
               <View
@@ -504,11 +551,32 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                         }}
                         style={styles.tile}>
                         <Image
-                          source={{ uri: photo.url }}
+                          source={{ uri: photo.thumbUrl || photo.url }}
                           style={styles.tileImg}
                           contentFit="cover"
                           transition={200}
                         />
+                        {(photo.mimeType?.startsWith('video/') || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(photo.url)) && (
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              marginTop: -18,
+                              marginLeft: -18,
+                              width: 36,
+                              height: 36,
+                              borderRadius: 18,
+                              backgroundColor: 'rgba(26, 22, 21, 0.72)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255,255,255,0.4)',
+                            }}>
+                            <Ionicons name="play" size={16} color="#FFFFFF" style={{ marginLeft: 2 }} />
+                          </View>
+                        )}
                         {selectMode ? (
                           <View
                             style={[
