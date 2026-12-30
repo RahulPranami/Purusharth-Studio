@@ -2,6 +2,32 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { mobileSupabaseData } from '../src/lib/supabase';
 
 describe('Mobile persistence writes', () => {
+  it('creates private events on older schemas without publishing them', async () => {
+    const insert = jest.fn()
+      .mockResolvedValueOnce({ error: { code: 'PGRST204', message: 'Missing is_public column' } })
+      .mockResolvedValueOnce({ error: null });
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    const client = {
+      from: (table: string) => table === 'events' ? { insert } : { upsert },
+    } as unknown as SupabaseClient;
+    const input = {
+      id: 'event-1', slug: 'studio-test', title: 'Studio test',
+      eventDate: '2026-12-30', category: 'Wedding', inviteCode: 'TEST01',
+      isPublic: false, allowGuestUploads: true, createdBy: 'user-1',
+    };
+    await mobileSupabaseData.createEventRecord(client, input);
+    expect(insert).toHaveBeenCalledTimes(2);
+    expect(insert.mock.calls[1][0]).not.toHaveProperty('is_public');
+    expect(upsert).toHaveBeenCalledTimes(1);
+
+    insert.mockReset().mockResolvedValue({
+      error: { code: 'PGRST204', message: 'Missing is_public column' },
+    });
+    await expect(mobileSupabaseData.createEventRecord(client, { ...input, isPublic: true }))
+      .rejects.toThrow('Create event failed');
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
   it('saves supported event settings and reports failed updates', async () => {
     const eq = jest.fn().mockResolvedValue({ error: null });
     const update = jest.fn().mockReturnValue({ eq });

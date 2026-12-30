@@ -49,6 +49,11 @@ export interface SupabaseBootstrapPayload {
   };
 }
 
+function isMissingPortfolioColumn(error: { code?: string; message: string }): boolean {
+  return (error.code === 'PGRST204' || error.code === '42703') &&
+    error.message.includes('is_public');
+}
+
 export const mobileSupabaseData = {
   async ensureProfile(
     client: SupabaseClient,
@@ -234,7 +239,7 @@ export const mobileSupabaseData = {
       createdBy: string;
     }
   ): Promise<void> {
-    const { error } = await client.from('events').insert({
+    const row = {
       id: input.id,
       slug: input.slug,
       title: input.title,
@@ -244,7 +249,14 @@ export const mobileSupabaseData = {
       is_public: input.isPublic,
       allow_guest_uploads: input.allowGuestUploads,
       created_by: input.createdBy,
-    });
+    };
+    let { error } = await client.from('events').insert(row);
+    // Older databases may not yet have the portfolio field. Private events can
+    // still be created; publishing must wait for the field to exist.
+    if (error && !input.isPublic && isMissingPortfolioColumn(error)) {
+      const { is_public: _isPublic, ...legacyRow } = row;
+      ({ error } = await client.from('events').insert(legacyRow));
+    }
     if (error) throw new Error(`Create event failed: ${error.message}`);
 
     const { error: memberError } = await client.from('event_members').upsert(
@@ -277,7 +289,12 @@ export const mobileSupabaseData = {
     }
     if (Object.keys(dbPatch).length === 0) return;
 
-    const { error } = await client.from('events').update(dbPatch).eq('id', eventId);
+    let { error } = await client.from('events').update(dbPatch).eq('id', eventId);
+    if (error && patch.isPublic === false && isMissingPortfolioColumn(error)) {
+      const { is_public: _isPublic, ...legacyPatch } = dbPatch;
+      if (Object.keys(legacyPatch).length === 0) return;
+      ({ error } = await client.from('events').update(legacyPatch).eq('id', eventId));
+    }
     if (error) throw new Error(`Update event failed: ${error.message}`);
   },
 

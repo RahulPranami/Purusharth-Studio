@@ -1,3 +1,6 @@
+import { File as ExpoFile } from 'expo-file-system';
+import { Platform } from 'react-native';
+
 import { API_BASE_URL } from '@/lib/api';
 
 export function getAnalyzerBaseUrl(): string {
@@ -46,13 +49,22 @@ export interface MobileMatchedPhoto {
   matchCount: number;
 }
 
-function buildUploadFormData(uri: string, name: string, mimeType: string): FormData {
+function buildUploadFormData(
+  uri: string,
+  name: string,
+  mimeType: string,
+  useNativeExpoFile: boolean
+): FormData {
   const form = new FormData();
-  form.append('file', {
-    uri,
-    name,
-    type: mimeType,
-  } as unknown as Blob);
+  if (useNativeExpoFile && Platform.OS !== 'web') {
+    form.append('file', new ExpoFile(uri) as unknown as Blob);
+  } else {
+    form.append('file', {
+      uri,
+      name,
+      type: mimeType,
+    } as unknown as Blob);
+  }
   return form;
 }
 
@@ -89,7 +101,7 @@ export async function uploadPhotoToR2AndIndex(params: {
   }
   const fetcher = params.fetcher ?? fetch;
   const mimeType = params.mimeType || 'image/jpeg';
-  const uploadForm = buildUploadFormData(params.uri, params.name, mimeType);
+  const uploadForm = buildUploadFormData(params.uri, params.name, mimeType, !params.fetcher);
   uploadForm.append('key_prefix', `events/${params.eventId}/`);
 
   const uploadRes = await fetcher(`${baseUrl}/test/upload-photo`, {
@@ -139,7 +151,8 @@ export async function matchSelfieWithAnalyzer(params: {
   const form = buildUploadFormData(
     params.uri,
     params.name || 'selfie.jpg',
-    params.mimeType || 'image/jpeg'
+    params.mimeType || 'image/jpeg',
+    !params.fetcher
   );
   form.append('collection_scope', params.collectionScope);
   if (params.threshold !== undefined) {
