@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as Sharing from 'expo-sharing';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   ReduceMotion,
@@ -28,12 +30,12 @@ export default function PhotoLightboxScreen() {
     faceMatchPhotos,
     favouriteIds,
     albumPickIds,
-    demoRole,
-    downloadOriginal,
     toggleFavourite,
     toggleAlbumPick,
     deletePhoto,
   } = useStudio();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [sharingBusy, setSharingBusy] = useState(false);
 
   const allPhotos = useMemo(
     () => [...photos.filter((p) => p.moderationStatus === 'approved'), ...faceMatchPhotos],
@@ -146,30 +148,40 @@ export default function PhotoLightboxScreen() {
   }));
 
   const onShare = async () => {
-    if (!photo) return;
+    if (!photo || sharingBusy) return;
+    setSharingBusy(true);
     try {
-      await Share.share({
-        message: `${event.title} — ${photo.caption} · Purusharth Studio`,
-        url: photo.url,
-      });
+      if (Platform.OS === 'web') {
+        await Share.share({
+          message: `${event.title} — ${photo.caption} · Purusharth Studio`,
+          url: photo.url,
+        });
+        return;
+      }
+      const canShareFile = await Sharing.isAvailableAsync();
+      if (canShareFile && photo.url) {
+        const dest = new File(Paths.cache, `purusharth-share-${photo.id}.jpg`);
+        const downloaded = await File.downloadFileAsync(photo.url, dest, { idempotent: true });
+        await Sharing.shareAsync(downloaded.uri, {
+          mimeType: 'image/jpeg',
+          dialogTitle: `${event.title} — Purusharth Studio`,
+        });
+      } else {
+        await Share.share({
+          message: `${event.title} — ${photo.caption} · Purusharth Studio`,
+          url: photo.url,
+        });
+      }
     } catch {
       // dismissed
+    } finally {
+      setSharingBusy(false);
     }
   };
 
   const onDelete = () => {
     if (!photo) return;
-    Alert.alert('Delete Photo?', 'This removes the photo from the event gallery and records an audit log.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deletePhoto(photo.id);
-          router.back();
-        },
-      },
-    ]);
+    setDeleteModalOpen(true);
   };
 
   if (!photo) return null;
@@ -195,7 +207,7 @@ export default function PhotoLightboxScreen() {
 
           <Pressable
             onPress={async () => {
-              const res = await savePhotosToDevice([photo], { downloadOriginal });
+              const res = await savePhotosToDevice([photo], { downloadOriginal: true });
               if (res.status === 'saved') {
                 Alert.alert('Saved to Photos', res.message);
               } else if (res.status === 'permission-denied') {
@@ -209,7 +221,7 @@ export default function PhotoLightboxScreen() {
             style={styles.downloadBtn}>
             <Ionicons name="download-outline" size={16} color={tokenColors.ink} />
             <Text style={[styles.downloadText, { fontFamily: fonts.bodySemiBold }]}>
-              {downloadOriginal ? 'HD' : 'Preview'}
+              Save
             </Text>
           </Pressable>
         </View>
@@ -236,21 +248,53 @@ export default function PhotoLightboxScreen() {
 
         {/* Bottom Controls */}
         <View style={styles.bottomArea}>
+          {/* Horizontal Photo Thumbnail Ribbon */}
+          {allPhotos.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
+              {allPhotos.map((item) => {
+                const isActive = item.id === photo.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => router.replace(`/(app)/photo/${item.id}`)}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 8,
+                      overflow: 'hidden',
+                      borderWidth: isActive ? 2 : 1,
+                      borderColor: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
+                      opacity: isActive ? 1 : 0.65,
+                    }}>
+                    <Image source={{ uri: item.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+
           <View style={styles.metaRow}>
-            <View style={styles.categoryTag}>
-              <Text style={[styles.categoryTagText, { fontFamily: fonts.bodySemiBold }]}>
-                {photo.category.toUpperCase()}
-              </Text>
-            </View>
+            {photo.category ? (
+              <View style={styles.categoryTag}>
+                <Text style={[styles.categoryTagText, { fontFamily: fonts.bodySemiBold }]}>
+                  {photo.category.toUpperCase()}
+                </Text>
+              </View>
+            ) : <View />}
             <Text style={[styles.metaText, { fontFamily: fonts.body }]}>
-              Purusharth Studio · Original HD
+              Purusharth Studio
             </Text>
           </View>
 
           <View style={styles.actionPill}>
-            <Pressable onPress={onShare} style={styles.actionItem}>
+            <Pressable onPress={() => void onShare()} style={styles.actionItem}>
               <Ionicons name="share-social-outline" size={20} color={tokenColors.lightboxInk} />
-              <Text style={[styles.actionLabel, { fontFamily: fonts.bodyMedium }]}>Share</Text>
+              <Text style={[styles.actionLabel, { fontFamily: fonts.bodyMedium }]}>
+                {sharingBusy ? 'Sharing…' : 'Share'}
+              </Text>
             </Pressable>
 
             <Pressable onPress={() => toggleFavourite(photo.id)} style={styles.actionItem}>
@@ -285,7 +329,7 @@ export default function PhotoLightboxScreen() {
               </Text>
             </Pressable>
 
-            {demoRole === 'owner' ? (
+            {event.accessLabel === 'Admin' || event.accessLabel === 'Studio Admin' ? (
               <Pressable onPress={onDelete} style={styles.actionItem}>
                 <Ionicons name="trash-outline" size={20} color="#F2A69D" />
                 <Text
@@ -307,6 +351,40 @@ export default function PhotoLightboxScreen() {
           </View>
         </View>
       </SafeAreaView>
+
+      {/* Custom Permanent Delete Confirmation Modal */}
+      <Modal
+        visible={deleteModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteModalOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.72)', justifyContent: 'center', padding: 22 }}>
+          <View style={{ backgroundColor: '#241F1E', borderRadius: 22, padding: 20, gap: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 20, color: '#F8F6F1' }}>
+              Permanently Delete Photo?
+            </Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: '#C7BFB9', lineHeight: 20 }}>
+              This photo will be permanently deleted right away and will not be moved to a trash bin.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <Pressable
+                onPress={() => setDeleteModalOpen(false)}
+                style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#F8F6F1' }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setDeleteModalOpen(false);
+                  deletePhoto(photo.id);
+                  router.back();
+                }}
+                style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: '#C94A4A', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>Delete Forever</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Animated.View>
   );
 }

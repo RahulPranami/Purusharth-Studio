@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "purusharth",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.purusharthstudio.app",
       "icon": "./assets/images/icon.png"
@@ -45,7 +45,29 @@
           "photosPermission": "Allow Purusharth Studio to save wedding and event photos to your library.",
           "savePhotosPermission": "Allow Purusharth Studio to save wedding and event photos to your library."
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Purusharth Studio to scan event QR codes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#8C5851"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Purusharth Studio to select photos for event covers and uploads.",
+          "cameraPermission": "Allow Purusharth Studio to take a selfie for face matching."
+        }
+      ],
+      "expo-sharing",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

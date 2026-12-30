@@ -14,10 +14,15 @@ export function useTheme() {
   let fontThemeId: FontThemeId = DEFAULT_FONT_THEME_ID;
   try {
     const studio = useStudio();
-    mode = studio.galleryTheme;
+    mode =
+      studio.galleryTheme === 'system'
+        ? systemScheme === 'dark'
+          ? 'dark'
+          : 'light'
+        : studio.galleryTheme;
     fontThemeId = studio.fontThemeId;
   } catch {
-    mode = 'light';
+    mode = systemScheme === 'dark' ? 'dark' : 'light';
     fontThemeId = DEFAULT_FONT_THEME_ID;
   }
 

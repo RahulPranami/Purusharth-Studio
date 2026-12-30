@@ -452,7 +452,8 @@ export default function SignInScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.outer, { backgroundColor: colors.canvas }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}>
       <ScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"

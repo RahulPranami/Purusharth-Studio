@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { canShareElevatedInvites } from '@purusharth/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -15,27 +14,23 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
+import { StudioLogo } from '@/components/brand-mark';
 import { LuxuryQRCard } from '@/components/luxury-qr-card';
 import { colors as tokenColors, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
-import { normalizeToFourRole } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function InviteGuestsQRScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, fonts } = useTheme();
-  const { events, demoRole } = useStudio();
+  const { events } = useStudio();
 
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
-  const [accessTab, setAccessTab] = useState<'Guest' | 'Admin'>('Guest');
   const [copiedField, setCopiedField] = useState<'link' | 'code' | null>(null);
   const [presentMode, setPresentMode] = useState(false);
 
-  const actorRole = normalizeToFourRole(demoRole);
-  const canShareAdminInvite = canShareElevatedInvites(actorRole);
   const inviteLink = `https://purusharth.studio/e/${event.id}`;
-  const qrPayload = `${inviteLink}?code=${event.code}&role=${accessTab.toLowerCase()}`;
+  const qrPayload = `${inviteLink}?code=${event.code}`;
 
   const copyValue = async (value: string, field: 'link' | 'code') => {
     try {
@@ -61,17 +56,6 @@ export default function InviteGuestsQRScreen() {
     }
   };
 
-  const handleSelectAdminInvite = () => {
-    if (!canShareAdminInvite) {
-      Alert.alert(
-        'Admin Invite Locked',
-        'Only Event Admins or Purusharth Studio staff can share Admin invites.'
-      );
-      return;
-    }
-    setAccessTab('Admin');
-  };
-
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
@@ -87,66 +71,12 @@ export default function InviteGuestsQRScreen() {
             <StudioLogo size={34} />
           </View>
 
-          {/* Segmented Role Switcher (Guest vs Admin) */}
-          <View
-            style={[
-              styles.segmented,
-              { backgroundColor: colors.surfaceLow, borderColor: colors.border },
-            ]}>
-            <Pressable
-              onPress={() => setAccessTab('Guest')}
-              style={[
-                styles.segTab,
-                accessTab === 'Guest' && [
-                  Shadows.card,
-                  { backgroundColor: colors.surface },
-                ],
-              ]}>
-              <Text
-                style={[
-                  styles.segText,
-                  {
-                    color: accessTab === 'Guest' ? colors.ink : colors.inkSecondary,
-                    fontFamily: accessTab === 'Guest' ? fonts.bodySemiBold : fonts.bodyMedium,
-                  },
-                ]}>
-                Guest
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={handleSelectAdminInvite}
-              style={[
-                styles.segTab,
-                accessTab === 'Admin' && [
-                  Shadows.card,
-                  { backgroundColor: colors.surface },
-                ],
-              ]}>
-              <Ionicons
-                name={canShareAdminInvite ? 'shield-checkmark-outline' : 'lock-closed-outline'}
-                size={14}
-                color={accessTab === 'Admin' ? colors.primary : colors.inkSecondary}
-              />
-              <Text
-                style={[
-                  styles.segText,
-                  {
-                    color: accessTab === 'Admin' ? colors.ink : colors.inkSecondary,
-                    fontFamily: accessTab === 'Admin' ? fonts.bodySemiBold : fonts.bodyMedium,
-                  },
-                ]}>
-                Admin
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Luxury Scannable QR Pass */}
+          {/* Single Scannable QR Pass (role promotion handled in Participants) */}
           <LuxuryQRCard
             value={qrPayload}
             eventTitle={event.title}
             eventCode={event.code}
-            accessLabel={accessTab}
+            accessLabel="Guest"
           />
 
           {/* Primary Actions */}
@@ -188,7 +118,7 @@ export default function InviteGuestsQRScreen() {
             <View style={styles.permHeader}>
               <View style={[styles.permBadge, { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.permBadgeText, { color: colors.primary, fontFamily: fonts.bodySemiBold }]}>
-                  {accessTab === 'Admin' ? 'EVENT ADMIN INVITE' : 'GUEST PERMISSIONS'}
+                  GUEST PERMISSIONS
                 </Text>
               </View>
               <Text style={[styles.permMeta, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
@@ -197,19 +127,9 @@ export default function InviteGuestsQRScreen() {
             </View>
 
             <View style={styles.permList}>
-              {accessTab === 'Guest' ? (
-                <>
-                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Browse event gallery & AI selfie match" />
-                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Favourite & download photos" />
-                  <PermissionRow icon="checkmark-circle" color={colors.primary} text="Upload photos for studio approval" />
-                </>
-              ) : (
-                <>
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Full gallery & participant management" />
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Share Admin & Guest invites" />
-                  <PermissionRow icon="checkmark-circle" color={colors.success} text="Delete Guest-uploaded photos" />
-                </>
-              )}
+              <PermissionRow icon="checkmark-circle" color={colors.primary} text="Browse event gallery & AI selfie match" />
+              <PermissionRow icon="checkmark-circle" color={colors.primary} text="Favourite & download photos" />
+              <PermissionRow icon="checkmark-circle" color={colors.primary} text="Upload photos for Event Admin approval" />
             </View>
           </View>
 
@@ -284,9 +204,6 @@ export default function InviteGuestsQRScreen() {
             </View>
           </View>
 
-          <View style={styles.footer}>
-            <BrandAttribution />
-          </View>
         </View>
       </ScrollView>
 
@@ -311,7 +228,7 @@ export default function InviteGuestsQRScreen() {
               value={qrPayload}
               eventTitle={event.title}
               eventCode={event.code}
-              accessLabel={accessTab}
+              accessLabel="Guest"
               size={252}
               darkMode
             />

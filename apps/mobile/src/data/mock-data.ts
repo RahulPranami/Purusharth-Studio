@@ -47,9 +47,11 @@ export type StudioEvent = {
   newPhotosCount?: number;
   lastUpdated: string;
   coverUrl: string;
+  coverPhotoId?: string | null;
   avatarUrl: string;
   matchedCount: number;
   allowGuestUploads: boolean;
+  tags?: string[];
   destination: 'Cloud R2' | 'Studio NAS Sync' | 'Both';
   nasStatus: 'Online' | 'Syncing' | 'Idle';
   isPublic?: boolean;

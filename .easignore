@@ -1,0 +1,19 @@
+# Exclude non-mobile and symlinked agent directories from EAS Build archives
+.git/
+.claude/
+.agents/
+.stitch/
+.gemini/
+node_modules/
+apps/web/
+apps/mobile/android/
+docs/
+specs/
+**/node_modules/
+**/.expo/
+**/.next/
+**/dist/
+**/build/
+**/.cxx/
+**/*.apk
+**/*.aab

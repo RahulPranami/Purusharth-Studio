@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
+import { canManageParticipants } from '@purusharth/shared';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,15 +17,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
-import type { StudioEvent } from '@/data/mock-data';
+import { normalizeToFourRole, type StudioEvent } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
-import { isAnalyzerConfigured, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
+import { isAnalyzerConfigured } from '@/lib/analyzer';
 import { savePhotosToDevice } from '@/lib/bulk-save';
-
-const FILTERS = ['All Photos', 'My Photos', 'Favourites', 'Highlights', 'Wedding', 'Engagement'];
 
 export default function EventGalleryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,28 +46,51 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
   const {
     photos,
     favouriteIds,
-    demoRole,
-    downloadOriginal,
+    uploadQueue,
     toggleFavourite,
     bulkFavourite,
     bulkAlbumPick,
-    submitGuestUpload,
+    bulkDeletePhotos,
+    startBackgroundUpload,
+    approvePhoto,
+    rejectPhoto,
   } = useStudio();
+
+  const actorRole = normalizeToFourRole(event.accessLabel);
+  const isEventAdmin = canManageParticipants(actorRole);
+  const eventTags = useMemo(
+    () => (event.tags && event.tags.length > 0 ? event.tags : ['Highlights', 'Wedding', 'Engagement']),
+    [event.tags]
+  );
+  const filters = useMemo(
+    () => [
+      'All Photos',
+      ...(isSignedIn && !event.isPublic ? ['My Photos'] : []),
+      ...(isSignedIn ? ['Favourites'] : []),
+      ...eventTags,
+    ],
+    [isSignedIn, event.isPublic, eventTags]
+  );
 
   const [activeFilter, setActiveFilter] = useState('All Photos');
   const [sortNewest, setSortNewest] = useState(true);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadCaption, setUploadCaption] = useState('');
-  const [uploadCategory, setUploadCategory] = useState('Wedding');
+  const [uploadCategory, setUploadCategory] = useState('');
   const [savingBulk, setSavingBulk] = useState(false);
   const [submissionsOpen, setSubmissionsOpen] = useState(false);
   const [queuedUploads, setQueuedUploads] = useState<
     { id: string; name: string; uri: string; sizeBytes: number; sizeMb: number; status: 'ready' | 'uploading' | 'done' | 'error' }[]
   >([]);
-  const [uploadingBatch, setUploadingBatch] = useState(false);
   const [uploadError, setUploadError] = useState('');
+
+  const activeUploads = useMemo(
+    () => uploadQueue.filter((q) => q.status === 'queued' || q.status === 'uploading'),
+    [uploadQueue]
+  );
 
   const eventSubmissions = useMemo(
     () =>
@@ -141,69 +162,40 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
     }
   };
 
-  const handleUploadSubmit = async () => {
-    const uploader =
-      demoRole === 'owner'
-        ? 'Dhaval Kakadiya'
-        : demoRole === 'staff'
-          ? 'Studio Staff'
-          : 'Guest Upload';
-
+  const handleUploadSubmit = () => {
     const targets = queuedUploads.filter((q) => q.status === 'ready' || q.status === 'error');
     if (targets.length === 0) {
       setUploadError('Select at least one photo.');
       return;
     }
+    if (!isAnalyzerConfigured()) {
+      setUploadError('Photo upload service is not configured.');
+      return;
+    }
 
-    setUploadingBatch(true);
+    const files = targets.map((item) => {
+      const ext = item.name.split('.').pop()?.toLowerCase();
+      const mimeType =
+        ext === 'png' ? 'image/png' : ext === 'heic' ? 'image/heic' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+      return {
+        id: item.id,
+        name: item.name,
+        uri: item.uri,
+        sizeBytes: item.sizeBytes,
+        sizeMb: item.sizeMb,
+        mimeType,
+      };
+    });
+
+    startBackgroundUpload(event.id, files, {
+      caption: uploadCaption.trim(),
+      tag: uploadCategory,
+      uploaderName: isEventAdmin ? 'Event Admin' : 'Guest Upload',
+    });
+    setQueuedUploads([]);
+    setUploadCaption('');
     setUploadError('');
-    let publishedOrQueued = 0;
-
-    for (const item of targets) {
-      setQueuedUploads((prev) =>
-        prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading' } : q))
-      );
-      try {
-        if (item.sizeBytes <= 0) throw new Error('Empty or unreadable file.');
-        if (!isAnalyzerConfigured()) throw new Error('Photo upload service is not configured.');
-        const ext = item.name.split('.').pop()?.toLowerCase();
-        const mimeType = ext === 'png' ? 'image/png' : ext === 'heic' ? 'image/heic' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-        const uploaded = await uploadPhotoToR2AndIndex({
-          uri: item.uri,
-          name: item.name,
-          mimeType,
-          eventId: event.id,
-          collectionScope: event.id,
-        });
-        await submitGuestUpload(event.id, uploadCaption.trim() || item.name, uploadCategory, uploader, {
-          uri: item.uri,
-          sizeMb: item.sizeMb,
-          storageKeyPending: uploaded.upload.key,
-          fileSizeBytes: uploaded.upload.size_bytes,
-          filename: item.name,
-          mimeType,
-        });
-        publishedOrQueued += 1;
-        setQueuedUploads((prev) =>
-          prev.map((q) => (q.id === item.id ? { ...q, status: 'done' } : q))
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Upload failed.';
-        setUploadError(msg);
-        setQueuedUploads((prev) =>
-          prev.map((q) => (q.id === item.id ? { ...q, status: 'error' } : q))
-        );
-      }
-    }
-
-    setUploadingBatch(false);
-    if (publishedOrQueued > 0) {
-      setUploadCaption('');
-      Alert.alert(
-        demoRole === 'client' ? 'Sent for Studio Approval' : 'Upload Complete',
-        `${publishedOrQueued} photo(s) ${demoRole === 'client' ? 'quarantined for approval' : 'processed'}.`
-      );
-    }
+    setUploadOpen(false);
   };
 
   if (!event.isPublic && !isSignedIn) {
@@ -290,15 +282,51 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     <Ionicons name="people-outline" size={20} color={colors.ink} />
                   </Pressable>
 
-                  <Pressable
-                    accessibilityLabel="Event settings"
-                    onPress={() => router.push(`/(app)/event/${event.id}/settings`)}
-                    style={styles.headerIconBtn}>
-                    <Ionicons name="settings-outline" size={19} color={colors.ink} />
-                  </Pressable>
+                  {isEventAdmin && (
+                    <Pressable
+                      accessibilityLabel="Event settings"
+                      onPress={() => router.push(`/(app)/event/${event.id}/settings`)}
+                      style={styles.headerIconBtn}>
+                      <Ionicons name="settings-outline" size={19} color={colors.ink} />
+                    </Pressable>
+                  )}
                 </>
               )}
             </View>
+
+            {/* Background Upload Progress Banner */}
+            {activeUploads.length > 0 && (
+              <View
+                style={[
+                  Shadows.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderWidth: 1,
+                    borderRadius: 14,
+                    padding: 12,
+                    gap: 6,
+                  },
+                ]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.ink }}>
+                    Uploading {activeUploads.length} photo{activeUploads.length === 1 ? '' : 's'} in background…
+                  </Text>
+                  <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.primary }}>
+                    {activeUploads[0]?.progress ?? 0}%
+                  </Text>
+                </View>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.surfaceLow, overflow: 'hidden' }}>
+                  <View
+                    style={{
+                      height: '100%',
+                      width: `${activeUploads[0]?.progress ?? 20}%`,
+                      backgroundColor: colors.primary,
+                    }}
+                  />
+                </View>
+              </View>
+            )}
 
             {/* Photos of You AI Card (signed-in only) */}
             {isSignedIn && (
@@ -311,11 +339,17 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                 pressed && { opacity: 0.9 },
               ]}>
               <View style={styles.faceAvatarWrap}>
-                <Image
-                  source={{ uri: event.avatarUrl }}
-                  style={styles.faceAvatar}
-                  contentFit="cover"
-                />
+                {event.avatarUrl ? (
+                  <Image
+                    source={{ uri: event.avatarUrl }}
+                    style={styles.faceAvatar}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View style={[styles.faceAvatar, { backgroundColor: colors.surfaceLow, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Ionicons name="person-outline" size={20} color={colors.inkMuted} />
+                  </View>
+                )}
                 <View style={[styles.faceMiniBadge, { backgroundColor: colors.primary }]}>
                   <Ionicons name="sparkles" size={10} color="#FFFFFF" />
                 </View>
@@ -344,7 +378,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chipsRow}>
-              {FILTERS.map((filter) => {
+              {filters.map((filter) => {
                 const active = activeFilter === filter;
                 return (
                   <Pressable
@@ -414,21 +448,25 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   No photos in this view
                 </Text>
                 <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.inkSecondary, textAlign: 'center' }}>
-                  Switch back to All Photos or favourite moments from the gallery.
+                  {activeFilter === 'All Photos'
+                    ? 'Photos added to this gallery will appear here.'
+                    : 'Switch back to All Photos or choose another tag.'}
                 </Text>
-                <Pressable
-                  onPress={() => setActiveFilter('All Photos')}
-                  style={{
-                    borderColor: colors.borderStrong,
-                    borderWidth: 1,
-                    borderRadius: 999,
-                    paddingHorizontal: 18,
-                    paddingVertical: 8,
-                  }}>
-                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.primary }}>
-                    Show All Photos
-                  </Text>
-                </Pressable>
+                {activeFilter !== 'All Photos' && (
+                  <Pressable
+                    onPress={() => setActiveFilter('All Photos')}
+                    style={{
+                      borderColor: colors.borderStrong,
+                      borderWidth: 1,
+                      borderRadius: 999,
+                      paddingHorizontal: 18,
+                      paddingVertical: 8,
+                    }}>
+                    <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.primary }}>
+                      Show All Photos
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             ) : (
               grouped.map(([dateLabel, items]) => (
@@ -449,6 +487,14 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     return (
                       <Pressable
                         key={photo.id}
+                        onLongPress={() => {
+                          if (!selectMode) {
+                            setSelectMode(true);
+                            setSelectedIds([photo.id]);
+                          } else {
+                            toggleSelect(photo.id);
+                          }
+                        }}
                         onPress={() => {
                           if (selectMode) {
                             toggleSelect(photo.id);
@@ -493,9 +539,6 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
             ))
             )}
 
-            <View style={styles.footerWrap}>
-              <BrandAttribution />
-            </View>
           </View>
         </ScrollView>
 
@@ -539,7 +582,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   setSavingBulk(true);
                   try {
                     const targets = eventPhotos.filter((p) => selectedIds.includes(p.id));
-                    const res = await savePhotosToDevice(targets, { downloadOriginal });
+                    const res = await savePhotosToDevice(targets, { downloadOriginal: true });
                     if (res.status === 'saved') {
                       setSelectMode(false);
                       setSelectedIds([]);
@@ -561,12 +604,22 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   {savingBulk ? 'Saving...' : 'Save'}
                 </Text>
               </Pressable>
+              {isEventAdmin && (
+                <Pressable
+                  onPress={() => setDeleteConfirmOpen(true)}
+                  style={styles.bulkBtn}>
+                  <Ionicons name="trash-outline" size={16} color="#F2A69D" />
+                  <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: '#F2A69D' }]}>
+                    Delete
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </View>
         )}
 
         {/* Upload FAB (signed-in only) */}
-        {isSignedIn && !selectMode && (event.allowGuestUploads || demoRole !== 'client') && (
+        {isSignedIn && !selectMode && (event.allowGuestUploads || isEventAdmin) && (
           <Pressable
             accessibilityLabel="Upload photos"
             onPress={() => setUploadOpen(true)}
@@ -596,26 +649,6 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               <Pressable onPress={() => setUploadOpen(false)}>
                 <Ionicons name="close" size={22} color={colors.ink} />
               </Pressable>
-            </View>
-
-            <View style={[styles.quarantineNote, { backgroundColor: demoRole === 'client' ? colors.warningBg : colors.successBg }]}>
-              <Ionicons
-                name={demoRole === 'client' ? 'shield-outline' : 'checkmark-circle-outline'}
-                size={16}
-                color={demoRole === 'client' ? colors.warning : colors.success}
-              />
-              <Text
-                style={[
-                  styles.quarantineText,
-                  {
-                    color: demoRole === 'client' ? colors.warning : colors.success,
-                    fontFamily: fonts.bodyMedium,
-                  },
-                ]}>
-                {demoRole === 'client'
-                  ? 'Guest uploads stay hidden in moderation until approved in Studio Console.'
-                  : 'Owner/Staff upload publishes straight to the live gallery.'}
-              </Text>
             </View>
 
             <Pressable
@@ -657,7 +690,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
             <TextInput
               value={uploadCaption}
               onChangeText={setUploadCaption}
-              placeholder="Caption (e.g. Dance Floor Candid)"
+              placeholder="Caption (optional)"
               placeholderTextColor={colors.inkMuted}
               style={[
                 styles.modalInput,
@@ -669,8 +702,22 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{uploadError}</Text>
             ) : null}
 
-            <View style={styles.catPickRow}>
-              {['Wedding', 'Highlights', 'Engagement'].map((cat) => (
+            <View style={[styles.catPickRow, { flexWrap: 'wrap' }]}>
+              <Pressable
+                onPress={() => setUploadCategory('')}
+                style={[
+                  styles.catChip,
+                  { backgroundColor: uploadCategory === '' ? colors.primary : colors.surfaceLow },
+                ]}>
+                <Text
+                  style={[
+                    styles.catChipText,
+                    { color: uploadCategory === '' ? '#FFFFFF' : colors.ink, fontFamily: fonts.bodyMedium },
+                  ]}>
+                  No Tag
+                </Text>
+              </Pressable>
+              {eventTags.map((cat) => (
                 <Pressable
                   key={cat}
                   onPress={() => setUploadCategory(cat)}
@@ -695,15 +742,10 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
             </View>
 
             <Pressable
-              disabled={uploadingBatch}
               onPress={handleUploadSubmit}
-              style={[styles.uploadBtn, { backgroundColor: colors.primary, opacity: uploadingBatch ? 0.65 : 1 }]}>
+              style={[styles.uploadBtn, { backgroundColor: colors.primary }]}>
               <Text style={[styles.uploadBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                {uploadingBatch
-                  ? 'Uploading...'
-                  : demoRole === 'client'
-                    ? 'Submit for Approval'
-                    : 'Publish Photo'}
+                Upload
               </Text>
             </Pressable>
           </View>
@@ -759,10 +801,69 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                         </Text>
                       ) : null}
                     </View>
+                    {isEventAdmin && item.moderationStatus === 'pending' && (
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <Pressable
+                          onPress={() => approvePhoto(item.id)}
+                          style={{ backgroundColor: colors.success, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                          <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Approve</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => rejectPhoto(item.id, 'Declined by Event Admin')}
+                          style={{ backgroundColor: colors.danger, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                          <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Reject</Text>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
                 ))
               )}
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Custom Permanent Delete Confirmation Modal */}
+      <Modal
+        visible={deleteConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteConfirmOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, margin: 20, borderRadius: 24 },
+            ]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="trash-outline" size={20} color={colors.danger} />
+              </View>
+              <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.ink }}>
+                Permanently Delete {selectedIds.length} Photo{selectedIds.length === 1 ? '' : 's'}?
+              </Text>
+            </View>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: colors.inkSecondary, lineHeight: 20 }}>
+              These photos will be permanently deleted right away and will not be moved to a trash bin. This action cannot be undone.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <Pressable
+                onPress={() => setDeleteConfirmOpen(false)}
+                style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.ink }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  const ids = [...selectedIds];
+                  setDeleteConfirmOpen(false);
+                  setSelectMode(false);
+                  setSelectedIds([]);
+                  void bulkDeletePhotos(ids);
+                }}
+                style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>Delete Forever</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>

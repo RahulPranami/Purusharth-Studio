@@ -1,8 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,11 +17,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import type { StudioEvent } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
+import { isAnalyzerConfigured, resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 
 export default function EventSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,13 +46,46 @@ export default function EventSettingsScreen() {
 
 function EventSettingsForm({ event }: { event: StudioEvent }) {
   const { colors, fonts } = useTheme();
-  const { updateEvent } = useStudio();
+  const { photos, updateEvent } = useStudio();
   const [title, setTitle] = useState(event?.title ?? '');
   const [date, setDate] = useState(event?.eventDateIso ?? event?.date ?? '');
   const [allowGuestUploads, setAllowGuestUploads] = useState(event?.allowGuestUploads ?? true);
   const [isPublic, setIsPublic] = useState(Boolean(event?.isPublic));
+  const [coverPhotoId, setCoverPhotoId] = useState<string | null>(event?.coverPhotoId ?? null);
+  const [pickedCoverUri, setPickedCoverUri] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>(event?.tags ?? ['Highlights', 'Wedding', 'Engagement']);
+  const [newTagInput, setNewTagInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const eventPhotos = useMemo(
+    () => photos.filter((p) => p.eventId === event.id && p.moderationStatus === 'approved' && Boolean(p.url)),
+    [photos, event.id]
+  );
+
+  const handleAddTag = () => {
+    const clean = newTagInput.trim();
+    if (!clean) return;
+    if (!tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setTags((prev) => [...prev, clean]);
+    }
+    setNewTagInput('');
+  };
+
+  const handlePickCover = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 0.85,
+    });
+    if (!res.canceled && res.assets[0]?.uri) {
+      setPickedCoverUri(res.assets[0].uri);
+      setCoverPhotoId(null);
+    }
+  };
 
   const handleSave = async () => {
     if (!title.trim()) {
@@ -63,11 +100,26 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
     setErrorMsg('');
     setSaving(true);
     try {
+      const selectedCover = eventPhotos.find((p) => p.id === coverPhotoId);
+      let nextCoverUrl = selectedCover?.url ?? event.coverUrl;
+      if (pickedCoverUri && isAnalyzerConfigured()) {
+        const uploaded = await uploadPhotoToR2AndIndex({
+          uri: pickedCoverUri,
+          name: `cover-${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          eventId: event.id,
+          collectionScope: event.id,
+        });
+        nextCoverUrl = resolveR2MediaUrl(uploaded.upload.key);
+      }
       const result = await updateEvent(event.id, {
         title: title.trim(),
         date: trimmedDate,
         allowGuestUploads,
         isPublic,
+        coverPhotoId,
+        coverUrl: nextCoverUrl,
+        tags,
       });
       if (!result.ok) {
         const msg = result.error ?? 'Unable to save event settings.';
@@ -84,7 +136,11 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
+        style={{ flex: 1 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
           <View style={styles.header}>
             <Pressable onPress={() => router.back()} style={styles.backBtn}>
@@ -129,7 +185,7 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                   Allow Guest Uploads
                 </Text>
                 <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                  Guest photos stay quarantined until approved in Studio Console.
+                  Guest photos stay hidden until approved by an Event Admin.
                 </Text>
               </View>
               <Switch
@@ -157,6 +213,114 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
             </View>
           </View>
 
+          {/* Cover Photo Picker */}
+          <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
+              COVER PHOTO
+            </Text>
+            <Pressable
+              onPress={() => void handlePickCover()}
+              style={{
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.borderStrong,
+                borderStyle: 'dashed',
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: colors.canvas,
+              }}>
+              {pickedCoverUri || event.coverUrl ? (
+                <Image
+                  source={{ uri: pickedCoverUri || event.coverUrl }}
+                  style={{ width: 56, height: 40, borderRadius: 8 }}
+                  contentFit="cover"
+                />
+              ) : (
+                <Ionicons name="image-outline" size={22} color={colors.primary} />
+              )}
+              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink, flex: 1 }}>
+                {pickedCoverUri ? 'New cover selected · Tap to change' : 'Pick or Change Cover Photo'}
+              </Text>
+            </Pressable>
+            {eventPhotos.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {eventPhotos.slice(0, 18).map((p) => {
+                  const selected = coverPhotoId === p.id && !pickedCoverUri;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => {
+                        setPickedCoverUri(null);
+                        setCoverPhotoId(p.id);
+                      }}
+                      style={{
+                        width: 72,
+                        height: 72,
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        borderWidth: selected ? 2.5 : 1,
+                        borderColor: selected ? colors.primary : colors.border,
+                      }}>
+                      <Image source={{ uri: p.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+
+          {/* Per-Event Tags Manager */}
+          <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.label, { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold }]}>
+              EVENT TAGS
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                value={newTagInput}
+                onChangeText={setNewTagInput}
+                placeholder="Add tag (e.g. Haldi)"
+                placeholderTextColor={colors.inkMuted}
+                onSubmitEditing={handleAddTag}
+                style={[styles.input, { flex: 1, color: colors.ink, backgroundColor: colors.canvas, borderColor: colors.borderStrong, fontFamily: fonts.bodyMedium }]}
+              />
+              <Pressable
+                onPress={handleAddTag}
+                style={{
+                  height: 48,
+                  paddingHorizontal: 16,
+                  borderRadius: 12,
+                  backgroundColor: colors.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Add</Text>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+              {tags.map((tag) => (
+                <Pressable
+                  key={tag}
+                  onPress={() => setTags((prev) => prev.filter((t) => t !== tag))}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: colors.surfaceLow,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}>
+                  <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink }}>{tag}</Text>
+                  <Ionicons name="close" size={14} color={colors.inkSecondary} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
           <Pressable
             disabled={saving}
             onPress={() => void handleSave()}
@@ -165,12 +329,9 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
               {saving ? 'Saving…' : 'Save Changes'}
             </Text>
           </Pressable>
-
-          <View style={styles.footer}>
-            <BrandAttribution />
-          </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

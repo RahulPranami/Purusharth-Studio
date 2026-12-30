@@ -4,7 +4,10 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,18 +17,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution } from '@/components/brand-mark';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { normalizeToFourRole } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 
-const ROLES: Role[] = ['Guest', 'Admin', 'Studio Staff', 'Studio Admin'];
+const CLIENT_ROLES: Role[] = ['Guest', 'Admin'];
+const STUDIO_ROLES: Role[] = ['Guest', 'Admin', 'Studio Staff', 'Studio Admin'];
 
 export default function ParticipantsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, fonts } = useTheme();
-  const { events, participants, demoRole, addParticipant, changeParticipantRole } = useStudio();
+  const { events, participants, addParticipant, changeParticipantRole } = useStudio();
 
   const event = useMemo(() => events.find((e) => e.id === id) ?? events[0], [events, id]);
   const list = useMemo(
@@ -33,26 +36,41 @@ export default function ParticipantsScreen() {
     [participants, event.id]
   );
 
-  const canManage = canManageParticipants(normalizeToFourRole(demoRole));
+  const actorRole = normalizeToFourRole(event.accessLabel);
+  const canManage = canManageParticipants(actorRole);
+  const isStudioActor = actorRole === 'Studio Staff' || actorRole === 'Studio Admin';
+  const assignableRoles = isStudioActor ? STUDIO_ROLES : CLIENT_ROLES;
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [newRole, setNewRole] = useState<Role>('Guest');
   const [formError, setFormError] = useState('');
+  const [savingAdd, setSavingAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const editing = participants.find((p) => p.id === editingId) ?? null;
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
+    if (savingAdd) return;
     if (!name.trim() || !email.trim()) {
       setFormError('Enter both name and email address.');
       return;
     }
     setFormError('');
-    addParticipant(event.id, name, email, newRole);
-    setName('');
-    setEmail('');
-    setAddOpen(false);
+    setSavingAdd(true);
+    try {
+      const res = await addParticipant(event.id, name, email, newRole);
+      if (!res.ok) {
+        setFormError(res.error ?? 'Could not send invitation.');
+        return;
+      }
+      setName('');
+      setEmail('');
+      setAddOpen(false);
+      Alert.alert('Invitation Saved', `${name.trim()} (${email.trim()}) has been invited as ${newRole}.`);
+    } finally {
+      setSavingAdd(false);
+    }
   };
 
   return (
@@ -97,15 +115,27 @@ export default function ParticipantsScreen() {
               return (
               <Pressable
                 key={person.id}
-                onPress={() => canManage && setEditingId(person.id)}
+                onPress={() => {
+                  if (!canManage) return;
+                  if (!isStudioActor && (roleLabel === 'Studio Staff' || roleLabel === 'Studio Admin')) return;
+                  setEditingId(person.id);
+                }}
                 style={[styles.row, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Image source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
+                {person.avatarUrl ? (
+                  <Image source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
+                ) : (
+                  <View style={[styles.avatar, { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.primary, fontSize: 15 }}>
+                      {(person.name || 'G').slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.name, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
                     {person.name}
                   </Text>
                   <Text style={[styles.email, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                    {person.email} · {person.joinedDate === 'Today' ? 'Invited' : 'Active'}
+                    {person.email ? `${person.email} · ` : ''}{person.joinedDate === 'Today' ? 'Invited' : `Joined ${person.joinedDate}`}
                   </Text>
                 </View>
                 <View
@@ -142,9 +172,6 @@ export default function ParticipantsScreen() {
           </View>
           )}
 
-          <View style={styles.footer}>
-            <BrandAttribution />
-          </View>
         </View>
       </ScrollView>
 
@@ -165,13 +192,13 @@ export default function ParticipantsScreen() {
                 <Text style={[styles.sheetSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
                   {editing.name} · Changes record in Audit Log
                 </Text>
-                {ROLES.map((r) => {
+                {assignableRoles.map((r) => {
                   const active = normalizeToFourRole(editing.role) === r;
                   return (
                     <Pressable
                       key={r}
                       onPress={() => {
-                        changeParticipantRole(editing.id, r);
+                        void changeParticipantRole(editing.id, r);
                         setEditingId(null);
                       }}
                       style={[
@@ -196,7 +223,15 @@ export default function ParticipantsScreen() {
 
       {/* Add Guest Modal */}
       <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
+          style={styles.modalBackdrop}>
+          <ScrollView
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', alignItems: 'center' }}
+            style={{ width: '100%' }}>
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
             <View style={styles.sheetHeader}>
               <Text style={[styles.sheetTitle, { color: colors.ink, fontFamily: fonts.display }]}>
@@ -223,7 +258,7 @@ export default function ParticipantsScreen() {
               style={[styles.input, { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body }]}
             />
             <View style={styles.pickRow}>
-              {ROLES.map((r) => (
+              {assignableRoles.map((r) => (
                 <Pressable
                   key={r}
                   onPress={() => setNewRole(r)}
@@ -246,11 +281,17 @@ export default function ParticipantsScreen() {
                 {formError}
               </Text>
             ) : null}
-            <Pressable onPress={handleAdd} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>Add to Event</Text>
+            <Pressable
+              disabled={savingAdd}
+              onPress={() => void handleAdd()}
+              style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: savingAdd ? 0.6 : 1 }]}>
+              <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                {savingAdd ? 'Sending Invite…' : 'Send Invite'}
+              </Text>
             </Pressable>
           </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

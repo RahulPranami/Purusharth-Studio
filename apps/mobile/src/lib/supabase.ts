@@ -5,6 +5,7 @@ import type {
   AuditLogEntry,
   EventParticipant,
   EventPhoto,
+  FamilyFace,
   NotificationItem,
   StudioEvent,
 } from '@/data/mock-data';
@@ -39,10 +40,12 @@ export interface SupabaseBootstrapPayload {
   events: StudioEvent[];
   photos: EventPhoto[];
   participants: EventParticipant[];
+  familyFaces: FamilyFace[];
   favouriteIds: string[];
   albumPickIds: string[];
   notifications: NotificationItem[];
   auditLogs: AuditLogEntry[];
+  profileQuotaBytes: number;
   policies: {
     autoApproveStaff: boolean;
     enforceUploadLimits: boolean;
@@ -89,16 +92,20 @@ export const mobileSupabaseData = {
     if (membersRes.error) throw new Error(membersRes.error.message);
     if (policiesRes.error) throw new Error(policiesRes.error.message);
 
-    const [favsRes, notifsRes, logsRes] = userId
+    const [favsRes, notifsRes, logsRes, facesRes, ownProfileRes] = userId
       ? await Promise.all([
           client.from('favourites').select('photo_id, is_album_pick').eq('user_id', userId),
           client.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
           client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50),
+          client.from('face_profiles').select('*').eq('owner_user_id', userId).order('created_at', { ascending: true }),
+          client.from('profiles').select('storage_quota_bytes').eq('id', userId).maybeSingle(),
         ])
       : [
           { data: [], error: null },
           { data: [], error: null },
           { data: [], error: null },
+          { data: [], error: null },
+          { data: null, error: null },
         ];
 
     if (favsRes.error) throw new Error(favsRes.error.message);
@@ -115,12 +122,13 @@ export const mobileSupabaseData = {
       }
       const key = (p.storage_key_thumb || p.storage_key_pending || '') as string;
       const fileSizeBytes = Number(p.file_size_bytes ?? 0);
+      const rawTag = p.tag !== undefined && p.tag !== null ? String(p.tag) : p.folder_name ? String(p.folder_name) : '';
       return {
         id: String(p.id),
         eventId,
         url: key ? resolveR2MediaUrl(key) : '',
-        caption: formatCaptionFromFilename(String(p.filename ?? 'Photo')),
-        category: String(p.folder_name ?? 'Highlights'),
+        caption: p.caption ? String(p.caption) : formatCaptionFromFilename(String(p.filename ?? 'Photo')),
+        category: rawTag,
         dateGroup: formatIsoDateLabel(String(p.captured_at ?? p.created_at ?? '')),
         moderationStatus: modStatus,
         rejectionReason: p.rejection_reason ? String(p.rejection_reason) : undefined,
@@ -137,6 +145,7 @@ export const mobileSupabaseData = {
       };
     });
 
+    const photoUrlById = new Map<string, string>(photos.map((p) => [p.id, p.url]));
     const eventRows = (eventsRes.data ?? []) as Array<Record<string, unknown>>;
     const memberRows = (membersRes.data ?? []) as Array<Record<string, unknown>>;
     const eventTitleById = new Map<string, string>();
@@ -145,9 +154,13 @@ export const mobileSupabaseData = {
       const title = String(e.title);
       eventTitleById.set(id, title);
       const firstPhoto = photos.find((p) => p.eventId === id && p.moderationStatus === 'approved' && p.url);
+      const coverPhotoId = e.cover_photo_id ? String(e.cover_photo_id) : null;
+      const coverPhotoUrl = coverPhotoId ? photoUrlById.get(coverPhotoId) : undefined;
+      const resolvedCover = String(coverPhotoUrl || e.cover_url || firstPhoto?.url || '');
       const member = userId
         ? memberRows.find((m) => String(m.event_id) === id && String(m.user_id) === userId)
         : undefined;
+      const rawTags = Array.isArray(e.tags) ? e.tags.map(String).filter(Boolean) : ['Highlights', 'Wedding', 'Engagement'];
       return {
         id,
         code: String(e.invite_code ?? '').toUpperCase(),
@@ -159,31 +172,80 @@ export const mobileSupabaseData = {
         accessLabel: mapDbRoleToDomainRole(member ? String(member.role) : 'Guest'),
         newPhotosCount: 0,
         lastUpdated: formatIsoDateLabel(String(e.updated_at ?? e.created_at ?? '')),
-        coverUrl: String(e.cover_url ?? firstPhoto?.url ?? ''),
-        avatarUrl: String(e.cover_url ?? firstPhoto?.url ?? ''),
+        coverUrl: resolvedCover,
+        coverPhotoId,
+        avatarUrl: resolvedCover,
         matchedCount: 0,
         allowGuestUploads: Boolean(e.allow_guest_uploads ?? true),
+        tags: rawTags,
         destination: 'Both',
         nasStatus: 'Online',
         isPublic: Boolean(e.is_public ?? false),
       };
     });
 
+    const memberUserIds = Array.from(new Set(memberRows.map((m) => String(m.user_id)).filter(Boolean)));
+    const [profilesRes, invitesRes] =
+      userId && memberUserIds.length > 0
+        ? await Promise.all([
+            client.from('profiles').select('id, full_name, email, avatar_url, storage_quota_bytes').in('id', memberUserIds),
+            client.from('event_invitations').select('*').order('created_at', { ascending: false }),
+          ])
+        : [{ data: [], error: null }, { data: [], error: null }];
+
+    const profileById = new Map<string, Record<string, unknown>>();
+    for (const row of (profilesRes.data ?? []) as Array<Record<string, unknown>>) {
+      profileById.set(String(row.id), row);
+    }
+
     const favRows = (favsRes.data ?? []) as Array<Record<string, unknown>>;
     const favouriteIds = favRows.map((f) => String(f.photo_id));
     const albumPickIds = favRows.filter((f) => Boolean(f.is_album_pick)).map((f) => String(f.photo_id));
 
-    const participants: EventParticipant[] = memberRows.map((m) => ({
-      id: String(m.id),
-      eventId: String(m.event_id),
-      name: String(m.user_id),
-      email: '',
-      role: mapDbRoleToDomainRole(String(m.role)),
-      avatarUrl: '',
-      joinedDate: formatIsoDateLabel(String(m.joined_at ?? '')),
-      photosUploaded: 0,
-      usedMb: 0,
-      quotaMb: 2048,
+    const participants: EventParticipant[] = memberRows.map((m) => {
+      const uid = String(m.user_id);
+      const prof = profileById.get(uid);
+      const quotaBytes = Number(prof?.storage_quota_bytes ?? 2 * 1024 * 1024 * 1024);
+      const userPhotos = photos.filter((p) => p.eventId === String(m.event_id) && p.uploadedBy === uid && p.countsTowardUserQuota);
+      const usedBytes = userPhotos.reduce((sum, p) => sum + (p.sizeBytes ?? 0), 0);
+      return {
+        id: String(m.id),
+        eventId: String(m.event_id),
+        name: prof?.full_name ? String(prof.full_name) : 'Purusharth Guest',
+        email: prof?.email ? String(prof.email) : '',
+        role: mapDbRoleToDomainRole(String(m.role)),
+        avatarUrl: prof?.avatar_url ? String(prof.avatar_url) : '',
+        joinedDate: formatIsoDateLabel(String(m.joined_at ?? '')),
+        photosUploaded: userPhotos.length,
+        usedMb: Number((usedBytes / 1_000_000).toFixed(1)),
+        quotaMb: Math.round(quotaBytes / 1_000_000),
+      };
+    });
+
+    for (const inv of (invitesRes.data ?? []) as Array<Record<string, unknown>>) {
+      if (String(inv.status) !== 'pending') continue;
+      participants.push({
+        id: `inv-${String(inv.id)}`,
+        eventId: String(inv.event_id),
+        name: String(inv.name ?? inv.email ?? 'Invited Guest'),
+        email: String(inv.email ?? ''),
+        role: mapDbRoleToDomainRole(String(inv.role ?? 'guest')),
+        avatarUrl: '',
+        joinedDate: 'Today',
+        photosUploaded: 0,
+        usedMb: 0,
+        quotaMb: 2048,
+      });
+    }
+
+    const familyFaces: FamilyFace[] = ((facesRes.data ?? []) as Array<Record<string, unknown>>).map((f) => ({
+      id: String(f.id),
+      name: String(f.label ?? 'Family Member'),
+      relation: (String(f.relation ?? 'FAMILY').toUpperCase() as FamilyFace['relation']),
+      matchedPhotos: 0,
+      subtitle: Boolean(f.is_primary) ? 'Primary profile' : 'Family member',
+      avatarUrl: f.selfie_storage_key ? resolveR2MediaUrl(String(f.selfie_storage_key)) : '',
+      autoMatch: true,
     }));
 
     const notifRows = (notifsRes.data ?? []) as Array<Record<string, unknown>>;
@@ -210,14 +272,17 @@ export const mobileSupabaseData = {
     }));
 
     const policyRow = policiesRes.data as Record<string, unknown> | null;
+    const ownProfile = ownProfileRes.data as Record<string, unknown> | null;
     return {
       events,
       photos,
       participants,
+      familyFaces,
       favouriteIds,
       albumPickIds,
       notifications,
       auditLogs,
+      profileQuotaBytes: Number(ownProfile?.storage_quota_bytes ?? 2 * 1024 * 1024 * 1024),
       policies: {
         autoApproveStaff: policyRow ? Boolean(policyRow.auto_approve_staff) : true,
         enforceUploadLimits: policyRow ? Boolean(policyRow.enforce_upload_limits) : false,
@@ -237,6 +302,7 @@ export const mobileSupabaseData = {
       isPublic: boolean;
       allowGuestUploads: boolean;
       createdBy: string;
+      coverUrl?: string | null;
     }
   ): Promise<void> {
     const row = {
@@ -249,6 +315,7 @@ export const mobileSupabaseData = {
       is_public: input.isPublic,
       allow_guest_uploads: input.allowGuestUploads,
       created_by: input.createdBy,
+      ...(input.coverUrl ? { cover_url: input.coverUrl } : {}),
     };
     let { error } = await client.from('events').insert(row);
     // Older databases may not yet have the portfolio field. Private events can
@@ -278,6 +345,9 @@ export const mobileSupabaseData = {
       eventDate?: string;
       allowGuestUploads?: boolean;
       isPublic?: boolean;
+      coverPhotoId?: string | null;
+      coverUrl?: string | null;
+      tags?: string[];
     }
   ): Promise<void> {
     const dbPatch: Record<string, unknown> = {};
@@ -287,6 +357,9 @@ export const mobileSupabaseData = {
     if (patch.allowGuestUploads !== undefined) {
       dbPatch.allow_guest_uploads = patch.allowGuestUploads;
     }
+    if (patch.coverPhotoId !== undefined) dbPatch.cover_photo_id = patch.coverPhotoId;
+    if (patch.coverUrl !== undefined) dbPatch.cover_url = patch.coverUrl;
+    if (patch.tags !== undefined) dbPatch.tags = patch.tags;
     if (Object.keys(dbPatch).length === 0) return;
 
     let { error } = await client.from('events').update(dbPatch).eq('id', eventId);
@@ -301,27 +374,14 @@ export const mobileSupabaseData = {
   async joinEventByCodeRecord(
     client: SupabaseClient,
     rawCode: string,
-    userId: string
+    _userId: string
   ): Promise<string | null> {
     const code = rawCode.trim().toUpperCase();
-    const { data, error } = await client
-      .from('events')
-      .select('id')
-      .eq('invite_code', code)
-      .maybeSingle();
+    const { data, error } = await client.rpc('join_event_by_code', {
+      p_invite_code: code,
+    });
     if (error) throw new Error(`Join event lookup failed: ${error.message}`);
-    if (!data?.id) return null;
-
-    const { error: memberError } = await client.from('event_members').upsert(
-      {
-        event_id: String(data.id),
-        user_id: userId,
-        role: 'guest',
-      },
-      { onConflict: 'event_id,user_id' }
-    );
-    if (memberError) throw new Error(`Join event membership failed: ${memberError.message}`);
-    return String(data.id);
+    return data ? String(data) : null;
   },
 
   async createPhotoRecord(
@@ -337,6 +397,8 @@ export const mobileSupabaseData = {
       moderationStatus: 'pending' | 'approved' | 'rejected';
       countsTowardUserQuota: boolean;
       purgeAfter: string | null;
+      tag?: string | null;
+      caption?: string | null;
     }
   ): Promise<void> {
     const { error } = await client.from('photos').insert({
@@ -352,8 +414,85 @@ export const mobileSupabaseData = {
       moderation_status: input.moderationStatus,
       counts_toward_user_quota: input.countsTowardUserQuota,
       purge_after: input.purgeAfter,
+      tag: input.tag ?? null,
+      caption: input.caption ?? null,
     });
     if (error) throw new Error(`Save photo failed: ${error.message}`);
+  },
+
+  async deletePhotoRecord(client: SupabaseClient, photoId: string): Promise<void> {
+    const { error } = await client.from('photos').delete().eq('id', photoId);
+    if (error) throw new Error(`Delete photo failed: ${error.message}`);
+  },
+
+  async bulkDeletePhotosRecord(client: SupabaseClient, photoIds: string[]): Promise<void> {
+    if (photoIds.length === 0) return;
+    const { error } = await client.from('photos').delete().in('id', photoIds);
+    if (error) throw new Error(`Delete photos failed: ${error.message}`);
+  },
+
+  async inviteParticipantRecord(
+    client: SupabaseClient,
+    input: { eventId: string; name: string; email: string; role: 'guest' | 'admin'; invitedBy: string }
+  ): Promise<string> {
+    const { data, error } = await client
+      .from('event_invitations')
+      .insert({
+        event_id: input.eventId,
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        role: input.role,
+        invited_by: input.invitedBy,
+      })
+      .select('id')
+      .single();
+    if (error) throw new Error(`Invite participant failed: ${error.message}`);
+    return String(data.id);
+  },
+
+  async updateParticipantRoleRecord(
+    client: SupabaseClient,
+    memberId: string,
+    role: 'guest' | 'admin' | 'studio_staff' | 'studio_admin'
+  ): Promise<void> {
+    const { error } = await client.from('event_members').update({ role }).eq('id', memberId);
+    if (error) throw new Error(`Update role failed: ${error.message}`);
+  },
+
+  async createFamilyFaceRecord(
+    client: SupabaseClient,
+    input: { ownerUserId: string; label: string; relation: string; selfieStorageKey?: string | null }
+  ): Promise<string> {
+    const { data, error } = await client
+      .from('face_profiles')
+      .insert({
+        owner_user_id: input.ownerUserId,
+        label: input.label.trim(),
+        relation: input.relation.toLowerCase(),
+        is_primary: false,
+        selfie_storage_key: input.selfieStorageKey ?? null,
+      })
+      .select('id')
+      .single();
+    if (error) throw new Error(`Add family face failed: ${error.message}`);
+    return String(data.id);
+  },
+
+  async createNotificationRecord(
+    client: SupabaseClient,
+    input: { userId: string; eventId?: string | null; type: string; title: string; body?: string }
+  ): Promise<void> {
+    await client.from('notifications').insert({
+      user_id: input.userId,
+      event_id: input.eventId ?? null,
+      type: input.type,
+      title: input.title,
+      body: input.body ?? '',
+    });
+  },
+
+  async savePushTokenRecord(client: SupabaseClient, userId: string, token: string): Promise<void> {
+    await client.from('profiles').update({ push_token: token }).eq('id', userId);
   },
 
   async toggleFavouriteRecord(

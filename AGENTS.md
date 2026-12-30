@@ -48,3 +48,4 @@ If QA finds a defect → send strictly the failing list back to **Developer Agen
    - **Auth:** Clerk is already installed on Mobile (`@clerk/expo`); when adding to Web install `@clerk/nextjs --workspace=apps/web` and use **`proxy.ts`** with bare `clerkMiddleware()` + `await auth.protect()`.
    - **React version guard:** Keep `apps/web` (`19.3.1`) and `apps/mobile` (`19.3.0`) aligned if any duplicate-React hook error appears (`npm why react`).
 9. **Work One Slice at a Time:** Build only the active slice from `docs/06-BUILD-ROADMAP.md` (template: `specs/slice-template.md`).
+10. **Windows Android Native Build (`MAX_PATH` Guard):** On Windows, `react-native-reanimated` CMake hits the 260-char `MAX_PATH` limit when building from `E:\Projects\purusharth-studio`. Always run `npm run android:release --workspace=apps/mobile` (uses `apps/mobile/scripts/android-release.js` to temporarily `subst` a short drive letter + build `arm64-v8a` and clean up automatically).

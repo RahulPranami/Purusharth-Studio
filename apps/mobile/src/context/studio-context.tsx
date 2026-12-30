@@ -34,7 +34,8 @@ import {
   StudioEvent,
   UploadQueueItem,
 } from '@/data/mock-data';
-import { resolveR2MediaUrl } from '@/lib/analyzer';
+import { resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
+import { registerForPushNotificationsAsync, sendLocalNotification } from '@/lib/notifications';
 import {
   createClerkSupabaseClient,
   isSupabaseConfigured,
@@ -134,9 +135,11 @@ type StudioContextValue = {
   auditLogs: AuditLogEntry[];
   uploadQueue: UploadQueueItem[];
   downloadOriginal: boolean;
-  galleryTheme: 'light' | 'dark';
+  galleryTheme: 'light' | 'dark' | 'system';
   fontThemeId: FontThemeId;
   demoRole: DemoRole;
+  userUsedBytes: number;
+  userQuotaBytes: number;
   autoApproveStaff: boolean;
   enforceUploadLimits: boolean;
   wifiOnlyUploads: boolean;
@@ -169,15 +172,16 @@ type StudioContextValue = {
     category: string;
     isPublic?: boolean;
     allowGuestUploads?: boolean;
+    coverUrl?: string;
     destination?: StudioEvent['destination'];
   }) => Promise<{ ok: boolean; event?: StudioEvent; error?: string }>;
   joinEventByCode: (code: string) => Promise<StudioEvent | null>;
   updateEvent: (
     id: string,
-    patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'allowGuestUploads' | 'destination' | 'isPublic'>>
+    patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'coverPhotoId' | 'allowGuestUploads' | 'destination' | 'isPublic' | 'tags'>>
   ) => Promise<{ ok: boolean; error?: string }>;
-  addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => void;
-  changeParticipantRole: (participantId: string, role: EventAccessRole) => void;
+  addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => Promise<{ ok: boolean; error?: string }>;
+  changeParticipantRole: (participantId: string, role: EventAccessRole) => Promise<void>;
   updateUserQuota: (participantId: string, quotaMb: number | null) => void;
   submitGuestUpload: (
     eventId: string,
@@ -186,14 +190,20 @@ type StudioContextValue = {
     uploaderName: string,
     options?: { uri?: string; sizeMb?: number; storageKeyPending?: string; mimeType?: string; fileSizeBytes?: number; filename?: string }
   ) => Promise<EventPhoto>;
+  startBackgroundUpload: (
+    eventId: string,
+    files: { id: string; name: string; uri: string; sizeBytes: number; sizeMb: number; mimeType?: string }[],
+    options: { caption: string; tag: string; uploaderName: string }
+  ) => void;
   approvePhoto: (photoId: string) => void;
   batchApprovePhotos: (photoIds: string[]) => void;
   rejectPhoto: (photoId: string, reason: string) => void;
   batchRejectPhotos: (photoIds: string[], reason: string) => void;
   runSimulatedExpiryPurge: (nowIso?: string) => { purgedCount: number; freedBytes: number };
   deletePhoto: (photoId: string) => void;
+  bulkDeletePhotos: (photoIds: string[]) => Promise<void>;
   setDownloadOriginal: (value: boolean) => void;
-  setGalleryTheme: (theme: 'light' | 'dark') => void;
+  setGalleryTheme: (theme: 'light' | 'dark' | 'system') => void;
   setFontThemeId: (id: FontThemeId) => void;
   setDemoRole: (role: DemoRole) => void;
   setAutoApproveStaff: (value: boolean) => void;
@@ -224,9 +234,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [dataError, setDataError] = useState<string | null>(null);
 
   const [downloadOriginal, setDownloadOriginal] = useState(true);
-  const [galleryTheme, setGalleryThemeState] = useState<'light' | 'dark'>('light');
+  const [galleryTheme, setGalleryThemeState] = useState<'light' | 'dark' | 'system'>('system');
   const [fontThemeId, setFontThemeIdState] = useState<FontThemeId>(DEFAULT_FONT_THEME_ID);
-  const [demoRole, setDemoRoleState] = useState<DemoRole>('owner');
+  const [demoRole, setDemoRoleState] = useState<DemoRole>('client');
+  const [userQuotaBytes, setUserQuotaBytes] = useState<number>(DEFAULT_GUEST_QUOTA_BYTES);
   const [autoApproveStaff, setAutoApproveStaff] = useState(true);
   const [enforceUploadLimits, setEnforceUploadLimits] = useState(false);
   const [wifiOnlyUploads, setWifiOnlyUploads] = useState(true);
@@ -260,12 +271,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setEvents(data.events);
       setPhotos(data.photos);
       setParticipants(data.participants);
+      setFamilyFaces(data.familyFaces);
       setFavouriteIds(data.favouriteIds);
       setAlbumPickIds(data.albumPickIds);
       setNotifications(data.notifications);
       setAuditLogs(data.auditLogs);
+      setUserQuotaBytes(data.profileQuotaBytes);
       setAutoApproveStaff(data.policies.autoApproveStaff);
       setEnforceUploadLimits(data.policies.enforceUploadLimits);
+      if (isSignedIn && userId) {
+        void registerForPushNotificationsAsync().then((token) => {
+          if (token) void mobileSupabaseData.savePushTokenRecord(client, userId, token);
+        });
+      }
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Unable to load records from Supabase.');
     } finally {
@@ -295,7 +313,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (savedFont && FONT_THEMES.some((t) => t.id === savedFont)) {
         setFontThemeIdState(savedFont as FontThemeId);
       }
-      if (savedTheme === 'light' || savedTheme === 'dark') {
+      if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
         setGalleryThemeState(savedTheme);
       }
       if (savedRole === 'owner' || savedRole === 'staff' || savedRole === 'client') {
@@ -443,6 +461,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         void writePref(FAMILY_FACES_KEY, JSON.stringify(next));
         return next;
       });
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.createFamilyFaceRecord(client, {
+          ownerUserId: userId,
+          label: trimmed,
+          relation,
+          selfieStorageKey: options?.avatarUrl || null,
+        }).catch(() => {});
+      }
       return { ok: true };
     };
 
@@ -533,6 +560,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             isPublic,
             allowGuestUploads,
             createdBy: userId,
+            coverUrl: input.coverUrl ?? null,
           });
         } catch (err) {
           return {
@@ -552,8 +580,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         photoCount: 0,
         accessLabel: 'Admin',
         lastUpdated: 'Just now',
-        coverUrl: '',
-        avatarUrl: '',
+        coverUrl: input.coverUrl ?? '',
+        avatarUrl: input.coverUrl ?? '',
         matchedCount: 0,
         allowGuestUploads,
         destination,
@@ -590,7 +618,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!isSupabaseConfigured() || !userId) {
         return { ok: false, error: 'Sign in to save event settings to the database.' };
       }
-      if (patch.coverUrl !== undefined || patch.destination !== undefined) {
+      if (patch.destination !== undefined) {
         return { ok: false, error: 'This setting is not available in the database.' };
       }
       const isoDate = patch.date?.trim();
@@ -607,6 +635,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             eventDate: isoDate,
             allowGuestUploads: patch.allowGuestUploads,
             isPublic: patch.isPublic,
+            coverPhotoId: patch.coverPhotoId,
+            coverUrl: patch.coverUrl,
+            tags: patch.tags,
           });
       } catch (err) {
         return {
@@ -636,42 +667,76 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     };
 
-    const addParticipant: StudioContextValue['addParticipant'] = (eventId, name, email, role) => {
+    const addParticipant: StudioContextValue['addParticipant'] = async (eventId, name, email, role) => {
+      const normalizedRole = normalizeToFourRole(role);
+      const dbRole = normalizedRole === 'Admin' ? 'admin' : 'guest';
+      if (isSupabaseConfigured() && userId) {
+        try {
+          const client = createClerkSupabaseClient(getToken);
+          await mobileSupabaseData.inviteParticipantRecord(client, {
+            eventId,
+            name,
+            email,
+            role: dbRole,
+            invitedBy: userId,
+          });
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : 'Unable to send invitation.' };
+        }
+      }
       const newParticipant: EventParticipantWithEvent = {
-        id: `u-${Date.now()}`,
+        id: `inv-${Date.now()}`,
         eventId,
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        role,
+        role: normalizedRole,
         avatarUrl: '',
         joinedDate: 'Today',
         photosUploaded: 0,
         usedMb: 0,
-        quotaMb: role === 'Full Access' ? 5120 : 2048,
+        quotaMb: 2048,
       };
       setParticipants((prev) => [newParticipant, ...prev]);
       appendLog({
         action: 'role_change',
         targetType: 'participant',
         targetId: newParticipant.id,
-        summary: `Added ${newParticipant.name} with ${role}`,
+        summary: `Invited ${newParticipant.name} (${newParticipant.email}) as ${normalizedRole}`,
       });
+      return { ok: true };
     };
 
-    const changeParticipantRole: StudioContextValue['changeParticipantRole'] = (
+    const changeParticipantRole: StudioContextValue['changeParticipantRole'] = async (
       participantId,
       role
     ) => {
       const target = participants.find((p) => p.id === participantId);
+      const normalizedRole = normalizeToFourRole(role);
+      const dbRole =
+        normalizedRole === 'Admin'
+          ? 'admin'
+          : normalizedRole === 'Studio Staff'
+            ? 'studio_staff'
+            : normalizedRole === 'Studio Admin'
+              ? 'studio_admin'
+              : 'guest';
       setParticipants((prev) =>
-        prev.map((p) => (p.id === participantId ? { ...p, role } : p))
+        prev.map((p) => (p.id === participantId ? { ...p, role: normalizedRole } : p))
       );
+      if (isSupabaseConfigured() && userId && !participantId.startsWith('inv-')) {
+        try {
+          const client = createClerkSupabaseClient(getToken);
+          await mobileSupabaseData.updateParticipantRoleRecord(client, participantId, dbRole);
+        } catch (err) {
+          setDataError(err instanceof Error ? err.message : 'Unable to update role.');
+        }
+      }
       if (target) {
         appendLog({
           action: 'role_change',
           targetType: 'participant',
           targetId: participantId,
-          summary: `Changed ${target.name} to ${role}`,
+          summary: `Changed ${target.name} to ${normalizedRole}`,
         });
       }
     };
@@ -776,6 +841,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             moderationStatus: record.photo.moderation_status,
             countsTowardUserQuota: record.photo.counts_toward_user_quota,
             purgeAfter: record.photo.purge_after,
+            tag: category || null,
+            caption: submission.caption || null,
       });
       setPhotos((prev) => [newPhoto, ...prev]);
       appendLog({
@@ -788,6 +855,76 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             : `Quarantined "${newPhoto.caption}" pending approval`,
       });
       return newPhoto;
+    };
+
+    const startBackgroundUpload: StudioContextValue['startBackgroundUpload'] = (
+      eventId,
+      files,
+      options
+    ) => {
+      if (files.length === 0) return;
+      const eventTitle = events.find((e) => e.id === eventId)?.title ?? 'Event';
+      const queueItems: UploadQueueItem[] = files.map((f) => ({
+        id: f.id,
+        fileName: f.name,
+        eventId,
+        eventTitle,
+        folder: options.tag || 'Gallery',
+        sizeMb: f.sizeMb,
+        progress: 5,
+        status: 'queued',
+      }));
+      setUploadQueue((prev) => [...queueItems, ...prev]);
+
+      void (async () => {
+        let completed = 0;
+        for (const item of files) {
+          setUploadQueue((prev) =>
+            prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading', progress: 35 } : q))
+          );
+          try {
+            const uploaded = await uploadPhotoToR2AndIndex({
+              uri: item.uri,
+              name: item.name,
+              mimeType: item.mimeType || 'image/jpeg',
+              eventId,
+              collectionScope: eventId,
+            });
+            setUploadQueue((prev) =>
+              prev.map((q) => (q.id === item.id ? { ...q, progress: 78 } : q))
+            );
+            await submitGuestUpload(eventId, options.caption, options.tag, options.uploaderName, {
+              uri: item.uri,
+              sizeMb: item.sizeMb,
+              storageKeyPending: uploaded.upload.key,
+              mimeType: item.mimeType || 'image/jpeg',
+              fileSizeBytes: uploaded.upload.size_bytes,
+              filename: item.name,
+            });
+            completed += 1;
+            setUploadQueue((prev) =>
+              prev.map((q) => (q.id === item.id ? { ...q, status: 'done', progress: 100 } : q))
+            );
+          } catch {
+            setUploadQueue((prev) => prev.filter((q) => q.id !== item.id));
+          }
+        }
+        if (completed > 0) {
+          const title = `Uploaded ${completed} photo${completed === 1 ? '' : 's'} to ${eventTitle}`;
+          void sendLocalNotification('Upload Complete', title);
+          if (isSupabaseConfigured() && userId) {
+            const client = createClerkSupabaseClient(getToken);
+            void mobileSupabaseData.createNotificationRecord(client, {
+              userId,
+              eventId,
+              type: 'upload_complete',
+              title,
+              body: 'Your photos are uploaded.',
+            });
+          }
+          void refreshData();
+        }
+      })();
     };
 
     const approvePhoto = (photoId: string) => {
@@ -982,6 +1119,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const target = photos.find((p) => p.id === photoId);
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
       setFavouriteIds((prev) => prev.filter((id) => id !== photoId));
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.deletePhotoRecord(client, photoId).catch(() => {});
+      }
       if (target) {
         appendLog({
           action: 'delete',
@@ -992,7 +1133,24 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const setGalleryTheme = (theme: 'light' | 'dark') => {
+    const bulkDeletePhotos = async (photoIds: string[]) => {
+      if (photoIds.length === 0) return;
+      const idSet = new Set(photoIds);
+      setPhotos((prev) => prev.filter((p) => !idSet.has(p.id)));
+      setFavouriteIds((prev) => prev.filter((id) => !idSet.has(id)));
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        await mobileSupabaseData.bulkDeletePhotosRecord(client, photoIds);
+      }
+      appendLog({
+        action: 'delete',
+        targetType: 'photo',
+        targetId: photoIds[0] ?? 'bulk',
+        summary: `Permanently deleted ${photoIds.length} photo(s)`,
+      });
+    };
+
+    const setGalleryTheme = (theme: 'light' | 'dark' | 'system') => {
       setGalleryThemeState(theme);
       void writePref(THEME_STORAGE_KEY, theme);
     };
@@ -1041,6 +1199,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       galleryTheme,
       fontThemeId,
       demoRole,
+      userUsedBytes: photos
+        .filter((p) => p.countsTowardUserQuota && (p.uploadedBy === userId || !userId))
+        .reduce((sum, p) => sum + (p.sizeBytes ?? 0), 0),
+      userQuotaBytes,
       autoApproveStaff,
       enforceUploadLimits,
       wifiOnlyUploads,
@@ -1070,12 +1232,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       changeParticipantRole,
       updateUserQuota,
       submitGuestUpload,
+      startBackgroundUpload,
       approvePhoto,
       batchApprovePhotos,
       rejectPhoto,
       batchRejectPhotos,
       runSimulatedExpiryPurge,
       deletePhoto,
+      bulkDeletePhotos,
       setDownloadOriginal,
       setGalleryTheme,
       setFontThemeId,
@@ -1104,6 +1268,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     galleryTheme,
     fontThemeId,
     demoRole,
+    userQuotaBytes,
     autoApproveStaff,
     enforceUploadLimits,
     wifiOnlyUploads,

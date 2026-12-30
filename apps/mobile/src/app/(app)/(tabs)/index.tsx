@@ -1,33 +1,47 @@
 import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
+import { StudioLogo } from '@/components/brand-mark';
 import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { BottomTabInset, brand, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
+import { isAnalyzerConfigured, resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 
 export default function EventsHomeScreen() {
   const { isSignedIn } = useAuth();
   const { colors, fonts } = useTheme();
-  const { events, unreadCount, dataLoading, dataError, refreshData } = useStudio();
+  const { events, photos, unreadCount, dataLoading, dataError, refreshData, createEvent } = useStudio();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGrid, setIsGrid] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDate, setNewDate] = useState(new Date().toISOString().slice(0, 10));
+  const [newCategory, setNewCategory] = useState('Wedding');
+  const [newPublic, setNewPublic] = useState(false);
+  const [newCoverUri, setNewCoverUri] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
@@ -42,14 +56,78 @@ export default function EventsHomeScreen() {
     });
   }, [events, selectedCategory, query, isSignedIn]);
 
-  const firstEventId = events[0]?.id;
   const categories = useMemo(() => {
     const entries = new Map<string, string>();
     for (const event of events) {
-      if (event.category && !entries.has(event.category)) entries.set(event.category, event.coverUrl);
+      if (!event.category) continue;
+      const fallbackPhoto = photos.find(
+        (p) => p.eventId === event.id && p.moderationStatus === 'approved' && Boolean(p.url)
+      );
+      const imageUrl = event.coverUrl || fallbackPhoto?.url || '';
+      const existing = entries.get(event.category);
+      if (!existing && imageUrl) {
+        entries.set(event.category, imageUrl);
+      } else if (!entries.has(event.category)) {
+        entries.set(event.category, imageUrl);
+      }
     }
     return Array.from(entries, ([id, imageUrl]) => ({ id, label: id, imageUrl }));
-  }, [events]);
+  }, [events, photos]);
+
+  const handlePickCreateCover = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 0.85,
+    });
+    if (!res.canceled && res.assets[0]?.uri) {
+      setNewCoverUri(res.assets[0].uri);
+    }
+  };
+
+  const handleCreateEvent = async () => {
+    if (creating) return;
+    setCreateError('');
+    setCreating(true);
+    try {
+      let coverUrl: string | undefined;
+      if (newCoverUri && isAnalyzerConfigured()) {
+        try {
+          const uploaded = await uploadPhotoToR2AndIndex({
+            uri: newCoverUri,
+            name: `cover-${Date.now()}.jpg`,
+            mimeType: 'image/jpeg',
+            eventId: 'event-covers',
+            collectionScope: 'event-covers',
+          });
+          coverUrl = resolveR2MediaUrl(uploaded.upload.key);
+        } catch {
+          // continue without cover upload if analyzer unavailable
+        }
+      }
+      const res = await createEvent({
+        title: newTitle,
+        date: newDate,
+        category: newCategory,
+        isPublic: newPublic,
+        allowGuestUploads: true,
+        coverUrl,
+      });
+      if (!res.ok || !res.event) {
+        setCreateError(res.error ?? 'Could not create event.');
+        return;
+      }
+      setCreateOpen(false);
+      setNewTitle('');
+      setNewCoverUri(null);
+      router.push(`/(app)/event/${res.event.id}`);
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={['top']}>
@@ -155,16 +233,16 @@ export default function EventsHomeScreen() {
               <Text style={[styles.outlineActionText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>Join with Code</Text>
             </Pressable>
 
-            {firstEventId && <Pressable
-              onPress={() => router.push(`/(app)/event/${firstEventId}/face-match`)}
+            <Pressable
+              onPress={() => setCreateOpen(true)}
               style={({ pressed }) => [
                 styles.primaryAction,
                 { backgroundColor: colors.primary },
                 pressed && styles.pressed,
               ]}>
-              <Ionicons name="happy-outline" size={18} color="#FFFFFF" />
-              <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium }]}>Find My Photos</Text>
-            </Pressable>}
+              <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+              <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium }]}>Create Event</Text>
+            </Pressable>
           </View>
           )}
 
@@ -379,11 +457,188 @@ export default function EventsHomeScreen() {
             </View>
           )}
 
-          <View style={styles.footerWrap}>
-            <BrandAttribution />
-          </View>
         </View>
       </ScrollView>
+
+      <Modal visible={createOpen} transparent animationType="slide" onRequestClose={() => setCreateOpen(false)}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
+          style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.48)', justifyContent: 'flex-end' }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCreateOpen(false)} />
+          <ScrollView
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
+            <View
+              style={{
+                width: '100%',
+                maxWidth: MaxContentWidth,
+                backgroundColor: colors.surface,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                padding: 22,
+                paddingBottom: 34,
+                gap: 14,
+              }}>
+              <Pressable
+                onPress={() => void handlePickCreateCover()}
+                style={{
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  borderStyle: 'dashed',
+                  padding: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  backgroundColor: colors.canvas,
+                }}>
+                {newCoverUri ? (
+                  <Image source={{ uri: newCoverUri }} style={{ width: 56, height: 40, borderRadius: 8 }} contentFit="cover" />
+                ) : (
+                  <Ionicons name="image-outline" size={22} color={colors.primary} />
+                )}
+                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink, flex: 1 }}>
+                  {newCoverUri ? 'Cover photo selected · Tap to change' : 'Add Cover Photo (optional)'}
+                </Text>
+              </Pressable>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>
+                  Create Event
+                </Text>
+                <Pressable onPress={() => setCreateOpen(false)}>
+                  <Ionicons name="close" size={22} color={colors.ink} />
+                </Pressable>
+              </View>
+
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.inkSecondary }}>
+                  EVENT TITLE
+                </Text>
+                <TextInput
+                  value={newTitle}
+                  onChangeText={setNewTitle}
+                  placeholder="e.g. Aarav & Diya Wedding"
+                  placeholderTextColor={colors.inkMuted}
+                  style={{
+                    height: 46,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.borderStrong,
+                    backgroundColor: colors.canvas,
+                    paddingHorizontal: 14,
+                    color: colors.ink,
+                    fontFamily: fonts.bodyMedium,
+                  }}
+                />
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.inkSecondary }}>
+                    DATE (YYYY-MM-DD)
+                  </Text>
+                  <TextInput
+                    value={newDate}
+                    onChangeText={setNewDate}
+                    placeholder="2026-12-30"
+                    placeholderTextColor={colors.inkMuted}
+                    style={{
+                      height: 46,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: colors.borderStrong,
+                      backgroundColor: colors.canvas,
+                      paddingHorizontal: 14,
+                      color: colors.ink,
+                      fontFamily: fonts.bodyMedium,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 11, color: colors.inkSecondary }}>
+                    CATEGORY
+                  </Text>
+                  <TextInput
+                    value={newCategory}
+                    onChangeText={setNewCategory}
+                    placeholder="Wedding"
+                    placeholderTextColor={colors.inkMuted}
+                    style={{
+                      height: 46,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: colors.borderStrong,
+                      backgroundColor: colors.canvas,
+                      paddingHorizontal: 14,
+                      color: colors.ink,
+                      fontFamily: fonts.bodyMedium,
+                    }}
+                  />
+                </View>
+              </View>
+
+              <Pressable
+                onPress={() => void handlePickCreateCover()}
+                style={{
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  borderStyle: 'dashed',
+                  padding: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  backgroundColor: colors.canvas,
+                }}>
+                {newCoverUri ? (
+                  <Image source={{ uri: newCoverUri }} style={{ width: 56, height: 40, borderRadius: 8 }} contentFit="cover" />
+                ) : (
+                  <Ionicons name="image-outline" size={22} color={colors.primary} />
+                )}
+                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink, flex: 1 }}>
+                  {newCoverUri ? 'Cover photo selected · Tap to change' : 'Add Cover Photo (optional)'}
+                </Text>
+              </Pressable>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.ink }}>
+                  Public Portfolio Event
+                </Text>
+                <Switch
+                  value={newPublic}
+                  onValueChange={setNewPublic}
+                  trackColor={{ false: colors.borderStrong, true: colors.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {createError ? (
+                <Text style={{ color: colors.danger, fontSize: 12.5, fontFamily: fonts.bodyMedium }}>
+                  {createError}
+                </Text>
+              ) : null}
+
+              <Pressable
+                onPress={() => void handleCreateEvent()}
+                disabled={creating}
+                style={{
+                  height: 48,
+                  borderRadius: 12,
+                  backgroundColor: colors.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 14.5 }}>
+                  {creating ? 'Creating…' : 'Create Event'}
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }

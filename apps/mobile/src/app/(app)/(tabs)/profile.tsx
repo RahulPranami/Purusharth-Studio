@@ -1,12 +1,25 @@
 import { useAuth, useClerk, useUser } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
+import { StudioLogo } from '@/components/brand-mark';
 import { FONT_THEMES, getFontTheme } from '@/constants/font-themes';
 import { BottomTabInset, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
@@ -18,17 +31,67 @@ export default function ProfileScreen() {
   const { signOut } = useClerk();
   const { colors, fonts } = useTheme();
   const {
-    downloadOriginal,
-    setDownloadOriginal,
+    events,
     galleryTheme,
     setGalleryTheme,
     fontThemeId,
     setFontThemeId,
-    demoRole,
-    setDemoRole,
-    pendingCount,
+    userUsedBytes,
+    userQuotaBytes,
     unreadCount,
+    refreshData,
   } = useStudio();
+  const [editOpen, setEditOpen] = useState(false);
+  const [firstNameInput, setFirstNameInput] = useState(user?.firstName ?? '');
+  const [lastNameInput, setLastNameInput] = useState(user?.lastName ?? '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const handleSaveProfile = async () => {
+    if (!user || savingProfile) return;
+    setSavingProfile(true);
+    try {
+      await user.update({
+        firstName: firstNameInput.trim() || undefined,
+        lastName: lastNameInput.trim() || undefined,
+      });
+      await refreshData();
+      setEditOpen(false);
+    } catch {
+      Alert.alert('Update Failed', 'Could not update your profile name.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handlePickSelfie = async () => {
+    if (!user) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission Required', 'Allow photo access to update your profile selfie.');
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+      base64: true,
+    });
+    if (res.canceled || !res.assets[0]?.base64) return;
+    try {
+      await user.setProfileImage({
+        file: `data:image/jpeg;base64,${res.assets[0].base64}`,
+      });
+      await refreshData();
+      Alert.alert('Updated', 'Profile photo updated.');
+    } catch {
+      Alert.alert('Update Failed', 'Could not update profile photo.');
+    }
+  };
+  const publicEvents = events.filter((e) => e.isPublic);
+  const usedMbLabel = (userUsedBytes / (1024 * 1024)).toFixed(1);
+  const quotaGbLabel = (userQuotaBytes / (1024 * 1024 * 1024)).toFixed(1);
+  const storagePct = Math.min(100, Math.round((userUsedBytes / Math.max(1, userQuotaBytes)) * 100));
 
   const fullName = isSignedIn
     ? user?.fullName || user?.firstName || 'Purusharth Guest'
@@ -83,16 +146,16 @@ export default function ProfileScreen() {
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
             <View style={styles.identityRow}>
-              <View style={styles.avatarWrap}>
+              <Pressable onPress={() => isSignedIn && void handlePickSelfie()} style={styles.avatarWrap}>
                 {avatarUrl ? (
                   <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
                 ) : (
                   <Ionicons name="person-circle-outline" size={56} color={colors.inkMuted} />
                 )}
                 <View style={[styles.editBadge, { backgroundColor: colors.primary }]}>
-                  <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                  <Ionicons name={isSignedIn ? 'camera' : 'checkmark'} size={11} color="#FFFFFF" />
                 </View>
-              </View>
+              </Pressable>
               <View style={styles.identityMeta}>
                 <Text
                   numberOfLines={1}
@@ -105,6 +168,17 @@ export default function ProfileScreen() {
                   {email}
                 </Text>
               </View>
+              {isSignedIn && (
+                <Pressable
+                  onPress={() => {
+                    setFirstNameInput(user?.firstName ?? '');
+                    setLastNameInput(user?.lastName ?? '');
+                    setEditOpen(true);
+                  }}
+                  style={{ padding: 6 }}>
+                  <Ionicons name="create-outline" size={20} color={colors.primary} />
+                </Pressable>
+              )}
             </View>
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -247,57 +321,57 @@ export default function ProfileScreen() {
             </Text>
 
             <View style={styles.prefRow}>
-              <Ionicons name="image-outline" size={19} color={colors.inkSecondary} />
+              <Ionicons name="color-palette-outline" size={19} color={colors.inkSecondary} />
               <Text style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                Download Original Quality
+                Theme
               </Text>
-              <Switch
-                value={downloadOriginal}
-                onValueChange={setDownloadOriginal}
-                trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                thumbColor="#FFFFFF"
-              />
+              <View style={[styles.themeToggle, { backgroundColor: colors.surfaceLow }]}>
+                {(['light', 'dark', 'system'] as const).map((t) => (
+                  <Pressable
+                    key={t}
+                    onPress={() => setGalleryTheme(t)}
+                    style={[
+                      styles.themeOpt,
+                      galleryTheme === t && { backgroundColor: colors.surface },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.themeOptText,
+                        {
+                          color: galleryTheme === t ? colors.ink : colors.inkSecondary,
+                          fontFamily: fonts.bodyMedium,
+                        },
+                      ]}>
+                      {t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'System'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
 
             <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
 
-            <View style={styles.prefRow}>
-              <Ionicons name="color-palette-outline" size={19} color={colors.inkSecondary} />
-              <Text style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                Gallery Theme
-              </Text>
-              <View style={[styles.themeToggle, { backgroundColor: colors.surfaceLow }]}>
-                <Pressable
-                  onPress={() => setGalleryTheme('light')}
-                  style={[
-                    styles.themeOpt,
-                    galleryTheme === 'light' && { backgroundColor: colors.surface },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.themeOptText,
-                      { color: colors.ink, fontFamily: fonts.bodyMedium },
-                    ]}>
-                    Light
+            {/* Personal Upload Storage Quota */}
+            <View style={{ gap: 8, paddingVertical: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                  <Ionicons name="cloud-outline" size={19} color={colors.inkSecondary} />
+                  <Text numberOfLines={1} style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium, flex: 1 }]}>
+                    Upload Storage
                   </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setGalleryTheme('dark')}
-                  style={[
-                    styles.themeOpt,
-                    galleryTheme === 'dark' && { backgroundColor: colors.surface },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.themeOptText,
-                      {
-                        color: galleryTheme === 'dark' ? colors.ink : colors.inkSecondary,
-                        fontFamily: fonts.bodyMedium,
-                      },
-                    ]}>
-                    Dark
-                  </Text>
-                </Pressable>
+                </View>
+                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.inkSecondary, flexShrink: 0 }}>
+                  {usedMbLabel} MB / {quotaGbLabel} GB
+                </Text>
+              </View>
+              <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceLow, overflow: 'hidden' }}>
+                <View
+                  style={{
+                    height: '100%',
+                    width: `${storagePct}%`,
+                    backgroundColor: storagePct > 85 ? colors.danger : colors.primary,
+                  }}
+                />
               </View>
             </View>
 
@@ -332,17 +406,28 @@ export default function ProfileScreen() {
                 style={{
                   borderRadius: 12,
                   padding: 12,
-                  gap: 6,
+                  gap: 8,
                   backgroundColor: colors.surfaceLow,
                 }}>
-                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink }}>
-                  Parth &amp; Prashansha · Engagement
-                </Text>
-                <Pressable onPress={() => router.push('/(app)/event/parth-prashansha')}>
-                  <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.primary }}>
-                    Open shared public gallery →
+                {publicEvents.length === 0 ? (
+                  <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: colors.inkSecondary }}>
+                    No public shared galleries available right now.
                   </Text>
-                </Pressable>
+                ) : (
+                  publicEvents.slice(0, 4).map((ev) => (
+                    <Pressable
+                      key={ev.id}
+                      onPress={() => router.push(`/(app)/event/${ev.id}`)}
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink }}>
+                        {ev.title}
+                      </Text>
+                      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.primary }}>
+                        Open →
+                      </Text>
+                    </Pressable>
+                  ))
+                )}
               </View>
             )}
 
@@ -390,53 +475,6 @@ export default function ProfileScreen() {
               )}
               <Ionicons name="chevron-forward" size={17} color={colors.inkSecondary} />
             </Pressable>
-
-            <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
-
-            {/* Studio Console & Demo Role Switcher */}
-            <View style={{ gap: 10, paddingTop: 2 }}>
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: colors.inkSecondary, fontFamily: fonts.bodySemiBold },
-                ]}>
-                DEMO ROLE
-              </Text>
-              <View style={[styles.themeToggle, { backgroundColor: colors.surfaceLow }]}>
-                {(['owner', 'staff', 'client'] as const).map((r) => (
-                  <Pressable
-                    key={r}
-                    onPress={() => setDemoRole(r)}
-                    style={[
-                      styles.themeOpt,
-                      { flex: 1, alignItems: 'center' },
-                      demoRole === r && { backgroundColor: colors.surface },
-                    ]}>
-                    <Text
-                      style={[
-                        styles.themeOptText,
-                        {
-                          color: demoRole === r ? colors.primary : colors.inkSecondary,
-                          fontFamily: fonts.bodySemiBold,
-                        },
-                      ]}>
-                      {r === 'owner' ? 'Owner' : r === 'staff' ? 'Staff' : 'Client'}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              {demoRole !== 'client' && (
-                <Pressable
-                  onPress={() => router.push('/(app)/studio-console')}
-                  style={[styles.helpBtn, { backgroundColor: colors.ink }]}>
-                  <Ionicons name="shield-checkmark-outline" size={17} color="#FFFFFF" />
-                  <Text style={[styles.helpBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                    Open Studio Console {pendingCount > 0 ? `(${pendingCount})` : ''}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
           </View>
 
           {/* Studio Help Card */}
@@ -512,12 +550,53 @@ export default function ProfileScreen() {
               <Ionicons name="chevron-forward" size={17} color={colors.inkSecondary} />
             </Pressable>
           </View>
-
-          <View style={styles.footerWrap}>
-            <BrandAttribution />
-          </View>
         </View>
       </ScrollView>
+
+      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
+          style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.48)', justifyContent: 'flex-end' }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setEditOpen(false)} />
+          <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 34, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>Edit Profile</Text>
+              <Pressable onPress={() => setEditOpen(false)}>
+                <Ionicons name="close" size={22} color={colors.ink} />
+              </Pressable>
+            </View>
+            <TextInput
+              value={firstNameInput}
+              onChangeText={setFirstNameInput}
+              placeholder="First name"
+              placeholderTextColor={colors.inkMuted}
+              style={{ height: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.canvas, paddingHorizontal: 14, color: colors.ink, fontFamily: fonts.bodyMedium }}
+            />
+            <TextInput
+              value={lastNameInput}
+              onChangeText={setLastNameInput}
+              placeholder="Last name"
+              placeholderTextColor={colors.inkMuted}
+              style={{ height: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.canvas, paddingHorizontal: 14, color: colors.ink, fontFamily: fonts.bodyMedium }}
+            />
+            <Pressable
+              onPress={() => void handlePickSelfie()}
+              style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Ionicons name="camera-outline" size={18} color={colors.ink} />
+              <Text style={{ fontFamily: fonts.bodyMedium, color: colors.ink }}>Update Profile Selfie</Text>
+            </Pressable>
+            <Pressable
+              disabled={savingProfile}
+              onPress={() => void handleSaveProfile()}
+              style={{ height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: savingProfile ? 0.6 : 1 }}>
+              <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>
+                {savingProfile ? 'Saving…' : 'Save Profile'}
+              </Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
