@@ -427,6 +427,11 @@ export const mobileSupabaseData = {
     if (error) throw new Error(`Save photo failed: ${error.message}`);
   },
 
+  async deleteEventRecord(client: SupabaseClient, eventId: string): Promise<void> {
+    const { error } = await client.from('events').delete().eq('id', eventId);
+    if (error) throw new Error(`Delete event failed: ${error.message}`);
+  },
+
   async deletePhotoRecord(client: SupabaseClient, photoId: string): Promise<void> {
     const { error } = await client.from('photos').delete().eq('id', photoId);
     if (error) throw new Error(`Delete photo failed: ${error.message}`);
@@ -500,6 +505,18 @@ export const mobileSupabaseData = {
 
   async savePushTokenRecord(client: SupabaseClient, userId: string, token: string): Promise<void> {
     await client.from('profiles').update({ push_token: token }).eq('id', userId);
+  },
+
+  async saveNotificationPrefsRecord(
+    client: SupabaseClient,
+    userId: string,
+    prefs: Record<string, boolean>
+  ): Promise<void> {
+    const { error } = await client
+      .from('profiles')
+      .update({ notification_prefs: prefs })
+      .eq('id', userId);
+    if (error) throw new Error(`Save notification prefs failed: ${error.message}`);
   },
 
   async toggleFavouriteRecord(

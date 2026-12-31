@@ -9,4 +9,5 @@
  */
 export const FEATURE_FLAGS = {
   ENABLE_FAMILY_FACES: false,
+  ENABLE_FONT_PICKER: false,
 } as const;

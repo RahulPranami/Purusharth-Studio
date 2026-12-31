@@ -3,9 +3,11 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { canManageParticipants } from '@purusharth/shared';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -19,7 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
-import type { StudioEvent } from '@/data/mock-data';
+import { normalizeToFourRole, type StudioEvent } from '@/data/mock-data';
 import { useTheme } from '@/hooks/use-theme';
 import { isAnalyzerConfigured, resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 
@@ -46,7 +48,10 @@ export default function EventSettingsScreen() {
 
 function EventSettingsForm({ event }: { event: StudioEvent }) {
   const { colors, fonts } = useTheme();
-  const { photos, updateEvent } = useStudio();
+  const { photos, updateEvent, deleteEvent } = useStudio();
+  const canDelete = canManageParticipants(normalizeToFourRole(event.accessLabel));
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [title, setTitle] = useState(event?.title ?? '');
   const [date, setDate] = useState(event?.eventDateIso ?? event?.date ?? '');
   const [allowGuestUploads, setAllowGuestUploads] = useState(event?.allowGuestUploads ?? true);
@@ -322,16 +327,113 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
           </View>
 
           <Pressable
-            disabled={saving}
+            disabled={saving || deleting}
             onPress={() => void handleSave()}
             style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: saving ? 0.6 : 1 }]}>
             <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>
               {saving ? 'Saving…' : 'Save Changes'}
             </Text>
           </Pressable>
+
+          {canDelete && (
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: '#C94A4A55' }, Shadows.card]}>
+              <Text style={[styles.label, { color: '#C94A4A', fontFamily: fonts.bodySemiBold }]}>
+                DANGER ZONE
+              </Text>
+              <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                Deleting this event permanently removes its gallery and notifies all event participants.
+              </Text>
+              <Pressable
+                disabled={deleting}
+                onPress={() => setDeleteOpen(true)}
+                style={{
+                  minHeight: 46,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: '#C94A4A',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: deleting ? 0.6 : 1,
+                }}>
+                <Text style={{ color: '#C94A4A', fontFamily: fonts.bodySemiBold, fontSize: 14 }}>
+                  {deleting ? 'Deleting…' : 'Delete Event'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={deleteOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deleting) setDeleteOpen(false);
+        }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.72)', justifyContent: 'center', padding: 22 }}>
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: 22,
+              padding: 20,
+              gap: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>
+              Delete Event?
+            </Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: colors.inkSecondary, lineHeight: 20 }}>
+              &ldquo;{event.title}&rdquo; and its photos will be permanently deleted, and all event participants will be notified.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <Pressable
+                disabled={deleting}
+                onPress={() => setDeleteOpen(false)}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.ink }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                disabled={deleting}
+                onPress={async () => {
+                  setDeleting(true);
+                  const res = await deleteEvent(event.id);
+                  setDeleting(false);
+                  if (!res.ok) {
+                    setDeleteOpen(false);
+                    setErrorMsg(res.error ?? 'Unable to delete event.');
+                    return;
+                  }
+                  setDeleteOpen(false);
+                  router.replace('/(app)/(tabs)');
+                }}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: '#C94A4A',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: deleting ? 0.6 : 1,
+                }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>
+                  {deleting ? 'Deleting…' : 'Delete Event'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

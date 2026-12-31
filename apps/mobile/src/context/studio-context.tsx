@@ -22,6 +22,7 @@ import {
   FONT_THEMES,
   FontThemeId,
 } from '@/constants/font-themes';
+import { FEATURE_FLAGS } from '@/constants/feature-flags';
 import {
   AuditLogEntry,
   DemoRole,
@@ -70,6 +71,22 @@ function eventPhotoToRawDbRow(photo: EventPhoto): RawDbPhotoRow {
     created_at: new Date().toISOString(),
   };
 }
+
+const NOTIFICATION_PREFS_KEY = 'purusharth_notification_prefs_v1';
+
+export type NotificationPrefs = {
+  upload: boolean;
+  photo_removed: boolean;
+  event_deleted: boolean;
+  moderation: boolean;
+};
+
+const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  upload: true,
+  photo_removed: true,
+  event_deleted: true,
+  moderation: true,
+};
 
 const FONT_STORAGE_KEY = 'purusharth_font_theme';
 const THEME_STORAGE_KEY = 'purusharth_gallery_theme';
@@ -144,6 +161,8 @@ type StudioContextValue = {
   enforceUploadLimits: boolean;
   wifiOnlyUploads: boolean;
   queuePaused: boolean;
+  notificationPrefs: NotificationPrefs;
+  setNotificationPref: (key: keyof NotificationPrefs, value: boolean) => void;
   unreadCount: number;
   pendingCount: number;
   dataLoading: boolean;
@@ -180,6 +199,7 @@ type StudioContextValue = {
     id: string,
     patch: Partial<Pick<StudioEvent, 'title' | 'date' | 'coverUrl' | 'coverPhotoId' | 'allowGuestUploads' | 'destination' | 'isPublic' | 'tags'>>
   ) => Promise<{ ok: boolean; error?: string }>;
+  deleteEvent: (id: string) => Promise<{ ok: boolean; error?: string }>;
   addParticipant: (eventId: string, name: string, email: string, role: EventAccessRole) => Promise<{ ok: boolean; error?: string }>;
   changeParticipantRole: (participantId: string, role: EventAccessRole) => Promise<void>;
   updateUserQuota: (participantId: string, quotaMb: number | null) => void;
@@ -243,6 +263,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [wifiOnlyUploads, setWifiOnlyUploads] = useState(true);
   const [queuePaused, setQueuePaused] = useState(false);
   const [faceConsentAccepted, setFaceConsentAcceptedState] = useState(false);
+  const [notificationPrefs, setNotificationPrefsState] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
   const [selfiePreviewUri, setSelfiePreviewUriState] = useState<string | null>(null);
   const [faceMatchDecisions, setFaceMatchDecisions] = useState<Record<string, FaceMatchDecision>>({});
   const [eventFaceLabels, setEventFaceLabels] = useState<Record<string, string>>({});
@@ -301,6 +322,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         savedFaceConsent,
         savedFaceDecisions,
         savedFaceLabels,
+        savedNotifPrefs,
       ] = await Promise.all([
         readPref(FONT_STORAGE_KEY),
         readPref(THEME_STORAGE_KEY),
@@ -308,9 +330,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         readPref(FACE_CONSENT_KEY),
         readPref(FACE_DECISIONS_KEY),
         readPref(EVENT_FACE_LABELS_KEY),
+        readPref(NOTIFICATION_PREFS_KEY),
       ]);
       if (!active) return;
-      if (savedFont && FONT_THEMES.some((t) => t.id === savedFont)) {
+      if (FEATURE_FLAGS.ENABLE_FONT_PICKER && savedFont && FONT_THEMES.some((t) => t.id === savedFont)) {
         setFontThemeIdState(savedFont as FontThemeId);
       }
       if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
@@ -336,6 +359,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           // ignore
         }
       }
+      if (savedNotifPrefs) {
+        try {
+          const parsed = JSON.parse(savedNotifPrefs) as Partial<NotificationPrefs>;
+          if (parsed && typeof parsed === 'object') {
+            setNotificationPrefsState({ ...DEFAULT_NOTIFICATION_PREFS, ...parsed });
+          }
+        } catch {
+          // ignore
+        }
+      }
       await refreshData();
     })();
     return () => {
@@ -347,6 +380,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     eventsRef.current = events;
   }, [events]);
+
+  const notificationPrefsRef = useRef<NotificationPrefs>(notificationPrefs);
+  useEffect(() => {
+    notificationPrefsRef.current = notificationPrefs;
+  }, [notificationPrefs]);
 
   useEffect(() => {
     if (!isSupabaseConfigured() || !isSignedIn || !userId) return;
@@ -396,7 +434,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             setNotifications((prev) =>
               prev.some((n) => n.id === item.id) ? prev : [item, ...prev]
             );
-            void sendLocalNotification(title, body);
+            const notifType = String(row.type ?? 'upload') as keyof NotificationPrefs;
+            if (notificationPrefsRef.current[notifType] !== false) {
+              void sendLocalNotification(title, body);
+            }
           }
         )
         .subscribe((status, err) => {
@@ -734,6 +775,33 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         targetType: 'event',
         targetId: id,
         summary: `Updated event settings for ${id}`,
+      });
+      return { ok: true };
+    };
+
+    const deleteEvent: StudioContextValue['deleteEvent'] = async (id) => {
+      const existing = events.find((e) => e.id === id);
+      if (!existing) return { ok: false, error: 'Event not found.' };
+      if (!isSupabaseConfigured() || !userId) {
+        return { ok: false, error: 'Sign in to delete this event.' };
+      }
+      try {
+        const client = createClerkSupabaseClient(getToken);
+        await mobileSupabaseData.deleteEventRecord(client, id);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to delete event.',
+        };
+      }
+      setEvents((prev) => prev.filter((e) => e.id !== id));
+      setPhotos((prev) => prev.filter((p) => p.eventId !== id));
+      setParticipants((prev) => prev.filter((p) => p.eventId !== id));
+      appendLog({
+        action: 'delete',
+        targetType: 'event',
+        targetId: id,
+        summary: `Deleted event ${existing.title}`,
       });
       return { ok: true };
     };
@@ -1236,6 +1304,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       void writePref(DEMO_ROLE_KEY, role);
     };
 
+    const setNotificationPref = (key: keyof NotificationPrefs, value: boolean) => {
+      const next = { ...notificationPrefs, [key]: value };
+      setNotificationPrefsState(next);
+      void writePref(NOTIFICATION_PREFS_KEY, JSON.stringify(next));
+      if (isSupabaseConfigured() && userId) {
+        const client = createClerkSupabaseClient(getToken);
+        void mobileSupabaseData.saveNotificationPrefsRecord(client, userId, next).catch(() => {});
+      }
+    };
+
     const simulateQueueTick = () => {
       setUploadQueue((prev) =>
         prev.map((item) => {
@@ -1299,6 +1377,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       createEvent,
       joinEventByCode,
       updateEvent,
+      deleteEvent,
       addParticipant,
       changeParticipantRole,
       updateUserQuota,
@@ -1315,6 +1394,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setGalleryTheme,
       setFontThemeId,
       setDemoRole,
+      notificationPrefs,
+      setNotificationPref,
       setAutoApproveStaff,
       setEnforceUploadLimits,
       setWifiOnlyUploads,

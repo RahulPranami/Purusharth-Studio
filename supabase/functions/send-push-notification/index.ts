@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey);
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("push_token")
+    .select("push_token, notification_prefs")
     .eq("id", userId)
     .maybeSingle();
 
@@ -84,6 +84,15 @@ Deno.serve(async (req: Request) => {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  const prefs = (profile?.notification_prefs ?? {}) as Record<string, unknown>;
+  const notifType = record.type ?? "upload";
+  if (prefs[notifType] === false) {
+    return new Response(
+      JSON.stringify({ skipped: true, reason: `User disabled ${notifType} notifications` }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
   }
 
   const pushToken = profile?.push_token;

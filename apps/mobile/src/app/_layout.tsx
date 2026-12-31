@@ -43,7 +43,8 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { StudioProvider, useStudio } from '@/context/studio-context';
+import { StudioProvider } from '@/context/studio-context';
+import { useTheme } from '@/hooks/use-theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -56,8 +57,8 @@ if (!publishableKey) {
 }
 
 function StatusBarController() {
-  const { galleryTheme } = useStudio();
-  return <StatusBar style={galleryTheme === 'dark' ? 'light' : 'dark'} />;
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
 }
 
 export default function RootLayout() {

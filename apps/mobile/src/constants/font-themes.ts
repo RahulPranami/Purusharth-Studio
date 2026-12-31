@@ -122,7 +122,7 @@ export const FONT_THEMES: FontThemeDefinition[] = [
   },
 ];
 
-export const DEFAULT_FONT_THEME_ID: FontThemeId = 'instrument';
+export const DEFAULT_FONT_THEME_ID: FontThemeId = 'bricolage';
 
 export function getFontTheme(id: FontThemeId): FontThemeDefinition {
   return FONT_THEMES.find((t) => t.id === id) ?? FONT_THEMES[0];

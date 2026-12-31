@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as AuthSession from 'expo-auth-session';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
@@ -21,7 +22,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandAttribution, StudioLogo } from '@/components/brand-mark';
-import { brand, MaxContentWidth } from '@/constants/theme';
+import { brand, MaxContentWidth, ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 function GoogleMark() {
@@ -165,7 +166,8 @@ export default function SignInScreen() {
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const { startSSOFlow } = useSSO();
-  const { colors, fonts } = useTheme();
+  const { fonts } = useTheme();
+  const colors = ThemeColors.light;
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -454,6 +456,7 @@ export default function SignInScreen() {
       style={[styles.outer, { backgroundColor: colors.canvas }]}
       behavior="padding"
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}>
+      <StatusBar style="dark" />
       <ScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"

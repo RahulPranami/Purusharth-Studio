@@ -13,6 +13,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -32,14 +33,14 @@ export default function ProfileScreen() {
   const { signOut } = useClerk();
   const { colors, fonts } = useTheme();
   const {
-    events,
     galleryTheme,
     setGalleryTheme,
     fontThemeId,
     setFontThemeId,
     userUsedBytes,
     userQuotaBytes,
-    unreadCount,
+    notificationPrefs,
+    setNotificationPref,
     refreshData,
   } = useStudio();
   const [editOpen, setEditOpen] = useState(false);
@@ -89,7 +90,9 @@ export default function ProfileScreen() {
       Alert.alert('Update Failed', 'Could not update profile photo.');
     }
   };
-  const publicEvents = events.filter((e) => e.isPublic);
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const [notifPrefsOpen, setNotifPrefsOpen] = useState(false);
+  const activeFontTheme = getFontTheme(fontThemeId);
   const usedMbLabel = (userUsedBytes / (1024 * 1024)).toFixed(1);
   const quotaGbLabel = (userQuotaBytes / (1024 * 1024 * 1024)).toFixed(1);
   const storagePct = Math.min(100, Math.round((userUsedBytes / Math.max(1, userQuotaBytes)) * 100));
@@ -101,9 +104,6 @@ export default function ProfileScreen() {
     ? user?.primaryEmailAddress?.emailAddress || 'Signed in'
     : 'Browsing public portfolios';
   const avatarUrl = isSignedIn ? user?.imageUrl : undefined;
-  const [fontMenuOpen, setFontMenuOpen] = useState(false);
-  const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
-  const activeFontTheme = getFontTheme(fontThemeId);
 
   const handleSignOut = async () => {
     try {
@@ -215,6 +215,7 @@ export default function ProfileScreen() {
           </View>
 
           {/* Appearance → Font Dropdown Card */}
+          {FEATURE_FLAGS.ENABLE_FONT_PICKER && (
           <View
             style={[
               styles.card,
@@ -309,6 +310,7 @@ export default function ProfileScreen() {
               )}
             </View>
           </View>
+          )}
 
           {/* Preferences Card */}
           <View
@@ -380,62 +382,6 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => setCloseFriendsOpen((prev) => !prev)}
-              style={styles.prefRow}>
-              <Ionicons name="heart-circle-outline" size={19} color={colors.inkSecondary} />
-              <View style={styles.prefTextCol}>
-                <Text
-                  style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                  Close Friends
-                </Text>
-                <Text
-                  style={[
-                    styles.prefSub,
-                    { color: colors.inkSecondary, fontFamily: fonts.body },
-                  ]}>
-                  View friends&apos; public photos
-                </Text>
-              </View>
-              <Ionicons
-                name={closeFriendsOpen ? 'chevron-up' : 'chevron-down'}
-                size={17}
-                color={colors.inkSecondary}
-              />
-            </Pressable>
-
-            {closeFriendsOpen && (
-              <View
-                style={{
-                  borderRadius: 12,
-                  padding: 12,
-                  gap: 8,
-                  backgroundColor: colors.surfaceLow,
-                }}>
-                {publicEvents.length === 0 ? (
-                  <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: colors.inkSecondary }}>
-                    No public shared galleries available right now.
-                  </Text>
-                ) : (
-                  publicEvents.slice(0, 4).map((ev) => (
-                    <Pressable
-                      key={ev.id}
-                      onPress={() => router.push(`/(app)/event/${ev.id}`)}
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.ink }}>
-                        {ev.title}
-                      </Text>
-                      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.primary }}>
-                        Open →
-                      </Text>
-                    </Pressable>
-                  ))
-                )}
-              </View>
-            )}
-
             {FEATURE_FLAGS.ENABLE_FAMILY_FACES && (
               <>
                 <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
@@ -465,25 +411,61 @@ export default function ProfileScreen() {
             <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
 
             <Pressable
-              onPress={() => router.push('/(app)/notifications')}
+              onPress={() => setNotifPrefsOpen((prev) => !prev)}
               style={styles.prefRow}>
               <Ionicons name="notifications-outline" size={19} color={colors.inkSecondary} />
-              <Text style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                Notifications
-              </Text>
-              {unreadCount > 0 && (
-                <View style={[styles.notifBadge, { backgroundColor: colors.primarySoft }]}>
-                  <Text
-                    style={[
-                      styles.notifBadgeText,
-                      { color: colors.primary, fontFamily: fonts.bodySemiBold },
-                    ]}>
-                    {unreadCount} new
-                  </Text>
-                </View>
-              )}
-              <Ionicons name="chevron-forward" size={17} color={colors.inkSecondary} />
+              <View style={styles.prefTextCol}>
+                <Text style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
+                  Notification Preferences
+                </Text>
+                <Text style={[styles.prefSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                  Choose which alerts you receive
+                </Text>
+              </View>
+              <Ionicons
+                name={notifPrefsOpen ? 'chevron-up' : 'chevron-down'}
+                size={17}
+                color={colors.inkSecondary}
+              />
             </Pressable>
+
+            {notifPrefsOpen && (
+              <View
+                style={{
+                  borderRadius: 12,
+                  padding: 12,
+                  gap: 10,
+                  backgroundColor: colors.surfaceLow,
+                }}>
+                {(
+                  [
+                    { key: 'upload', label: 'New Photos Added', sub: 'When new event photos are published' },
+                    { key: 'photo_removed', label: 'Photo Removed', sub: 'When a photo is removed from an event' },
+                    { key: 'event_deleted', label: 'Event Deleted', sub: 'When an admin deletes a joined event' },
+                    { key: 'moderation', label: 'Moderation & Approvals', sub: 'Review updates on your submissions' },
+                  ] as const
+                ).map((item) => (
+                  <View
+                    key={item.key}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.ink }}>
+                        {item.label}
+                      </Text>
+                      <Text style={{ fontFamily: fonts.body, fontSize: 11.5, color: colors.inkSecondary }}>
+                        {item.sub}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={notificationPrefs[item.key]}
+                      onValueChange={(val) => setNotificationPref(item.key, val)}
+                      trackColor={{ false: colors.borderStrong, true: colors.primary }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {/* Studio Help Card */}
