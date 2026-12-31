@@ -1,10 +1,9 @@
 import { useAuth } from '@clerk/expo';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LiquidGlassSurface } from '@/components/liquid-glass';
 import { Shadows } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -37,7 +36,6 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Bottom
     return null;
   }
 
-  const useGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
   const pillContent = state.routes.map((route, index) => {
     const isFocused = state.index === index;
     const config = TAB_CONFIG[route.name];
@@ -86,35 +84,11 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Bottom
     <View
       pointerEvents="box-none"
       style={[styles.wrapper, { bottom: Math.max(insets.bottom, 12) }]}>
-      {useGlass ? (
-        <GlassView
-          glassEffectStyle="regular"
-          style={[
-            styles.pill,
-            Shadows.floatingNav,
-            {
-              borderColor: isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.55)',
-              overflow: 'hidden',
-            },
-          ]}>
-          {pillContent}
-        </GlassView>
-      ) : (
-        <BlurView
-          intensity={65}
-          tint={isDark ? 'dark' : 'light'}
-          style={[
-            styles.pill,
-            Shadows.floatingNav,
-            {
-              backgroundColor: isDark ? 'rgba(26, 22, 21, 0.72)' : 'rgba(255, 255, 255, 0.76)',
-              borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.6)',
-              overflow: 'hidden',
-            },
-          ]}>
-          {pillContent}
-        </BlurView>
-      )}
+      <LiquidGlassSurface
+        intensity={70}
+        style={[styles.pill, Shadows.floatingNav]}>
+        {pillContent}
+      </LiquidGlassSurface>
     </View>
   );
 }

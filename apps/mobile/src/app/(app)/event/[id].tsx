@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LiquidGlassSurface } from '@/components/liquid-glass';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { normalizeToFourRole, type StudioEvent } from '@/data/mock-data';
@@ -619,11 +620,12 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
 
         {/* Bulk Action Bar in Multi-Select Mode */}
         {selectMode && selectedIds.length > 0 && (
-          <View
+          <LiquidGlassSurface
+            tone="dark"
+            intensity={75}
             style={[
               styles.bulkBar,
               Shadows.floatingNav,
-              { backgroundColor: colors.ink },
             ]}>
             <Text style={[styles.bulkCount, { fontFamily: fonts.bodySemiBold }]}>
               {selectedIds.length} selected
@@ -690,7 +692,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                 </Pressable>
               )}
             </View>
-          </View>
+          </LiquidGlassSurface>
         )}
 
         {/* Upload FAB (signed-in only) */}

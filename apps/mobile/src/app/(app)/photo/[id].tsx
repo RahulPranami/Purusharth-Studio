@@ -17,6 +17,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { LiquidGlassSurface } from '@/components/liquid-glass';
 import { colors as tokenColors } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
@@ -232,8 +233,10 @@ export default function PhotoLightboxScreen() {
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.roundBtn}>
-            <Ionicons name="arrow-back" size={20} color={tokenColors.lightboxInk} />
+          <Pressable onPress={() => router.back()}>
+            <LiquidGlassSurface tone="dark" intensity={55} style={styles.roundBtn}>
+              <Ionicons name="arrow-back" size={20} color={tokenColors.lightboxInk} />
+            </LiquidGlassSurface>
           </Pressable>
 
           <View style={styles.topMeta}>
@@ -292,11 +295,15 @@ export default function PhotoLightboxScreen() {
         )}
 
         {/* Side Arrows (helpful on web / quick taps) */}
-        <Pressable onPress={goPrev} style={[styles.navArrow, styles.navLeft]}>
-          <Ionicons name="chevron-back" size={20} color={tokenColors.lightboxInk} />
+        <Pressable onPress={goPrev} style={[styles.navArrowWrap, styles.navLeft]}>
+          <LiquidGlassSurface tone="dark" intensity={50} style={styles.navArrow}>
+            <Ionicons name="chevron-back" size={20} color={tokenColors.lightboxInk} />
+          </LiquidGlassSurface>
         </Pressable>
-        <Pressable onPress={goNext} style={[styles.navArrow, styles.navRight]}>
-          <Ionicons name="chevron-forward" size={20} color={tokenColors.lightboxInk} />
+        <Pressable onPress={goNext} style={[styles.navArrowWrap, styles.navRight]}>
+          <LiquidGlassSurface tone="dark" intensity={50} style={styles.navArrow}>
+            <Ionicons name="chevron-forward" size={20} color={tokenColors.lightboxInk} />
+          </LiquidGlassSurface>
         </Pressable>
 
         {/* Bottom Controls */}
@@ -331,18 +338,18 @@ export default function PhotoLightboxScreen() {
 
           <View style={styles.metaRow}>
             {photo.category ? (
-              <View style={styles.categoryTag}>
+              <LiquidGlassSurface tone="dark" intensity={50} style={styles.categoryTag}>
                 <Text style={[styles.categoryTagText, { fontFamily: fonts.bodySemiBold }]}>
                   {photo.category.toUpperCase()}
                 </Text>
-              </View>
+              </LiquidGlassSurface>
             ) : <View />}
             <Text style={[styles.metaText, { fontFamily: fonts.body }]}>
               Purusharth Studio
             </Text>
           </View>
 
-          <View style={styles.actionPill}>
+          <LiquidGlassSurface tone="dark" intensity={70} style={styles.actionPill}>
             <Pressable onPress={() => void onShare()} style={styles.actionItem}>
               <Ionicons name="share-social-outline" size={20} color={tokenColors.lightboxInk} />
               <Text style={[styles.actionLabel, { fontFamily: fonts.bodyMedium }]}>
@@ -399,7 +406,7 @@ export default function PhotoLightboxScreen() {
                 </Text>
               </Pressable>
             )}
-          </View>
+          </LiquidGlassSurface>
         </View>
       </SafeAreaView>
 
@@ -622,16 +629,17 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  navArrow: {
+  navArrowWrap: {
     position: 'absolute',
     top: '48%',
+    zIndex: 5,
+  },
+  navArrow: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(26, 22, 21, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 5,
   },
   navLeft: { left: 10 },
   navRight: { right: 10 },

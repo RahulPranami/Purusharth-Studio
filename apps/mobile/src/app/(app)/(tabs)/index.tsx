@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StudioLogo } from '@/components/brand-mark';
+import { LiquidGlassSurface } from '@/components/liquid-glass';
 import { SkeletonShimmer } from '@/components/skeleton-shimmer';
 import { BottomTabInset, brand, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
@@ -396,9 +397,9 @@ export default function EventsHomeScreen() {
                       )}
                     </Pressable>
                     )}
-                    <View style={styles.photoCountBadge}>
+                    <LiquidGlassSurface tone="dark" intensity={55} style={styles.photoCountBadge}>
                       <Text style={[styles.photoCountText, { fontFamily: fonts.bodyMedium }]}>{event.photoCount} Photos</Text>
-                    </View>
+                    </LiquidGlassSurface>
                   </View>
 
                   <View style={[styles.cardBody, isGrid && styles.cardBodyGrid]}>
