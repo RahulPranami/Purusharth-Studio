@@ -252,6 +252,8 @@ export function mapDbPhotoToStudioPhoto(
     id: row.id,
     eventId: row.event_id,
     url: context.url ?? projected.thumb_url ?? "",
+    thumbUrl: projected.thumb_url ?? undefined,
+    mimeType: row.mime_type || undefined,
     caption:
       context.caption ??
       projected.caption ??

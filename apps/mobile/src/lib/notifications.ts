@@ -17,9 +17,10 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
   if (Platform.OS === 'web') return null;
 
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Purusharth Studio',
-      importance: 3, // Notifications.AndroidImportance.DEFAULT
+    await Notifications.setNotificationChannelAsync('purusharth-alerts', {
+      name: 'Purusharth Studio Alerts',
+      importance: Notifications.AndroidImportance.HIGH,
+      enableVibrate: true,
     });
   }
 
@@ -50,6 +51,13 @@ export async function sendLocalNotification(title: string, body: string): Promis
       const req = await Notifications.requestPermissionsAsync();
       if (req.status !== 'granted') return;
     }
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('purusharth-alerts', {
+        name: 'Purusharth Studio Alerts',
+        importance: Notifications.AndroidImportance.HIGH,
+        enableVibrate: true,
+      });
+    }
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
@@ -58,7 +66,7 @@ export async function sendLocalNotification(title: string, body: string): Promis
       },
       trigger: null,
     });
-  } catch {
-    // Ignore local notification errors on unsupported simulators
+  } catch (err) {
+    console.warn('[sendLocalNotification]', err);
   }
 }

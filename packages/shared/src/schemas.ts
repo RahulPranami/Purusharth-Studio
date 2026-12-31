@@ -29,7 +29,12 @@ export const uploadPhotoSchema = z.object({
   caption: z.string().trim().min(1, "Caption is required.").max(160),
   category: z.string().trim().min(1).max(40),
   fileSizeBytes: z.number().int().nonnegative(),
-  mimeType: z.string().regex(/^image\/(jpeg|jpg|png|webp|heic|heif)$/i, "Unsupported image format."),
+  mimeType: z
+    .string()
+    .regex(
+      /^(image\/(jpeg|jpg|png|webp|heic|heif)|video\/(mp4|quicktime|webm|m4v))$/i,
+      "Unsupported media format."
+    ),
 });
 
 export const rejectPhotoSchema = z.object({

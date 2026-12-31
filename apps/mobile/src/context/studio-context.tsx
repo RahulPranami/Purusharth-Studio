@@ -1,6 +1,6 @@
 import { useAuth, useUser } from '@clerk/expo';
 import * as SecureStore from 'expo-secure-store';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   DEFAULT_GUEST_QUOTA_BYTES,
@@ -342,6 +342,77 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, [refreshData]);
+
+  const eventsRef = useRef<StudioEvent[]>(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !isSignedIn || !userId) return;
+
+    let cancelled = false;
+    const client = createClerkSupabaseClient(getToken);
+    let activeChannel: ReturnType<typeof client.channel> | null = null;
+
+    (async () => {
+      const token = await getToken();
+      if (cancelled || !token) return;
+      await client.realtime.setAuth(token);
+      if (cancelled) return;
+
+      activeChannel = client
+        .channel(`notifications:${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${userId}`,
+          },
+          (payload) => {
+            const row = payload.new as Record<string, unknown> | undefined;
+            if (!row?.id) return;
+            const eventId = row.event_id ? String(row.event_id) : '';
+            const matchedEvent = eventId
+              ? eventsRef.current.find((ev) => ev.id === eventId)
+              : undefined;
+            const eventTitle = matchedEvent?.title ?? (eventId ? 'Event Update' : 'Purusharth Studio');
+            const title = String(row.title ?? 'New notification');
+            const body = row.body ? String(row.body) : eventTitle;
+
+            const item: NotificationItem = {
+              id: String(row.id),
+              eventId,
+              eventTitle,
+              title,
+              timeAgo: formatIsoDateLabel(String(row.created_at ?? '')),
+              unread: row.read_at == null,
+              section: row.read_at == null ? 'RECENT' : 'EARLIER',
+              avatarUrl: matchedEvent?.coverUrl ?? '',
+            };
+
+            setNotifications((prev) =>
+              prev.some((n) => n.id === item.id) ? prev : [item, ...prev]
+            );
+            void sendLocalNotification(title, body);
+          }
+        )
+        .subscribe((status, err) => {
+          if (err) {
+            console.warn('[Realtime notifications]', status, err.message);
+          }
+        });
+    })();
+
+    return () => {
+      cancelled = true;
+      if (activeChannel) {
+        void client.removeChannel(activeChannel);
+      }
+    };
+  }, [getToken, isSignedIn, userId]);
 
   const appendLog = useCallback((entry: Omit<AuditLogEntry, 'id' | 'createdAt' | 'actor'>) => {
     const actor =

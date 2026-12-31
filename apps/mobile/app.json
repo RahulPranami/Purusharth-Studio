@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.purusharthstudio.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#8C5851",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

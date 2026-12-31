@@ -546,7 +546,14 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                           if (selectMode) {
                             toggleSelect(photo.id);
                           } else {
-                            router.push(`/(app)/photo/${photo.id}`);
+                            router.push({
+                              pathname: '/(app)/photo/[id]',
+                              params: {
+                                id: photo.id,
+                                eventId: event.id,
+                                ...(activeFilter !== 'All Photos' ? { filter: activeFilter } : {}),
+                              },
+                            });
                           }
                         }}
                         style={styles.tile}>

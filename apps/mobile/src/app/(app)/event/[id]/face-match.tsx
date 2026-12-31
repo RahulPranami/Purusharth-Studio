@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandAttribution } from '@/components/brand-mark';
 import { SkeletonShimmer } from '@/components/skeleton-shimmer';
+import { FEATURE_FLAGS } from '@/constants/feature-flags';
 import { MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
@@ -198,17 +199,19 @@ export default function FaceMatchScreen() {
               </View>
             </View>
 
-            <View style={[styles.summaryBottom, { borderTopColor: colors.border }]}>
-              <Text style={[styles.familyHint, { fontFamily: fonts.body }, { color: colors.inkSecondary }]}>
-                Looking for a loved one&apos;s photos?
-              </Text>
-              <Pressable
-                onPress={() => router.push('/(app)/family-faces')}
-                style={[styles.familyBtn, { borderColor: colors.borderStrong }]}>
-                <Ionicons name="person-add-outline" size={14} color={colors.primary} />
-                <Text style={[styles.familyBtnText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>Add Family Face</Text>
-              </Pressable>
-            </View>
+            {FEATURE_FLAGS.ENABLE_FAMILY_FACES && (
+              <View style={[styles.summaryBottom, { borderTopColor: colors.border }]}>
+                <Text style={[styles.familyHint, { fontFamily: fonts.body }, { color: colors.inkSecondary }]}>
+                  Looking for a loved one&apos;s photos?
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/(app)/family-faces')}
+                  style={[styles.familyBtn, { borderColor: colors.borderStrong }]}>
+                  <Ionicons name="person-add-outline" size={14} color={colors.primary} />
+                  <Text style={[styles.familyBtnText, { fontFamily: fonts.bodyMedium }, { color: colors.ink }]}>Add Family Face</Text>
+                </Pressable>
+              </View>
+            )}
           </View>
 
           {/* Filter Chips */}
@@ -298,7 +301,16 @@ export default function FaceMatchScreen() {
               return (
                 <View key={photo.id} style={[styles.tile, { height: 'auto', aspectRatio: undefined }]}>
                   <Pressable
-                    onPress={() => router.push(`/(app)/photo/${photo.id}`)}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(app)/photo/[id]',
+                        params: {
+                          id: photo.id,
+                          eventId: event.id,
+                          scope: 'face-match',
+                        },
+                      })
+                    }
                     style={{ width: '100%', aspectRatio: 1 }}>
                     <Image
                       source={{ uri: photo.url }}

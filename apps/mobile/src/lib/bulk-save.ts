@@ -42,6 +42,10 @@ export function resolveMobilePhotoUrl(
   photo: Pick<SaveablePhoto, 'url' | 'previewUrl' | 'originalUrl'>,
   downloadOriginal: boolean
 ): string {
+  const isVideo = /\.(mp4|mov|webm|m4v)(\?|$)/i.test(photo.url);
+  if (isVideo) {
+    return photo.originalUrl ?? photo.url;
+  }
   if (downloadOriginal) {
     return photo.originalUrl ?? photo.url;
   }
@@ -69,10 +73,14 @@ export function resolveImageExtension(
   if (mime === 'image/heic') return 'heic';
   if (mime === 'image/heif') return 'heif';
   if (mime === 'image/jpeg' || mime === 'image/jpg') return 'jpg';
+  if (mime === 'video/mp4') return 'mp4';
+  if (mime === 'video/quicktime') return 'mov';
+  if (mime === 'video/webm') return 'webm';
+  if (mime === 'video/x-m4v') return 'm4v';
 
   try {
     const pathname = new URL(url).pathname.toLowerCase();
-    const match = pathname.match(/\.(webp|png|jpe?g|heic|heif)$/);
+    const match = pathname.match(/\.(webp|png|jpe?g|heic|heif|mp4|mov|webm|m4v)$/);
     if (match) return match[1] === 'jpeg' ? 'jpg' : match[1];
   } catch {
     // ignore malformed URLs

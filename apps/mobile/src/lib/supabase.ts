@@ -120,13 +120,20 @@ export const mobileSupabaseData = {
       if (modStatus === 'approved') {
         approvedCountByEvent.set(eventId, (approvedCountByEvent.get(eventId) ?? 0) + 1);
       }
-      const key = (p.storage_key_thumb || p.storage_key_pending || '') as string;
+      const mimeType = p.mime_type ? String(p.mime_type) : undefined;
+      const isVideo = Boolean(mimeType?.toLowerCase().startsWith('video/'));
+      const mediaKey = isVideo
+        ? ((p.storage_key_pending || p.storage_key_thumb || '') as string)
+        : ((p.storage_key_thumb || p.storage_key_pending || '') as string);
+      const thumbKey = (p.storage_key_thumb || '') as string;
       const fileSizeBytes = Number(p.file_size_bytes ?? 0);
       const rawTag = p.tag !== undefined && p.tag !== null ? String(p.tag) : p.folder_name ? String(p.folder_name) : '';
       return {
         id: String(p.id),
         eventId,
-        url: key ? resolveR2MediaUrl(key) : '',
+        url: mediaKey ? resolveR2MediaUrl(mediaKey) : '',
+        thumbUrl: thumbKey ? resolveR2MediaUrl(thumbKey) : undefined,
+        mimeType,
         caption: p.caption ? String(p.caption) : formatCaptionFromFilename(String(p.filename ?? 'Photo')),
         category: rawTag,
         dateGroup: formatIsoDateLabel(String(p.captured_at ?? p.created_at ?? '')),

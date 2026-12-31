@@ -20,6 +20,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StudioLogo } from '@/components/brand-mark';
+import { FEATURE_FLAGS } from '@/constants/feature-flags';
 import { FONT_THEMES, getFontTheme } from '@/constants/font-themes';
 import { BottomTabInset, MaxContentWidth, Shadows } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
@@ -181,32 +182,36 @@ export default function ProfileScreen() {
               )}
             </View>
 
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            {FEATURE_FLAGS.ENABLE_FAMILY_FACES && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-            <Pressable
-              onPress={() => router.push('/(app)/family-faces')}
-              style={[styles.familyRow, { backgroundColor: colors.canvas }]}>
-              <View style={[styles.familyIconCircle, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name="happy-outline" size={18} color={colors.primary} />
-              </View>
-              <View style={styles.familyMeta}>
-                <Text
-                  style={[
-                    styles.familyTitle,
-                    { color: colors.ink, fontFamily: fonts.bodySemiBold },
-                  ]}>
-                  Add Family Member Face
-                </Text>
-                <Text
-                  style={[
-                    styles.familySub,
-                    { color: colors.inkSecondary, fontFamily: fonts.body },
-                  ]}>
-                  Match photos for parents or spouse
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.inkSecondary} />
-            </Pressable>
+                <Pressable
+                  onPress={() => router.push('/(app)/family-faces')}
+                  style={[styles.familyRow, { backgroundColor: colors.canvas }]}>
+                  <View style={[styles.familyIconCircle, { backgroundColor: colors.primarySoft }]}>
+                    <Ionicons name="happy-outline" size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.familyMeta}>
+                    <Text
+                      style={[
+                        styles.familyTitle,
+                        { color: colors.ink, fontFamily: fonts.bodySemiBold },
+                      ]}>
+                      Add Family Member Face
+                    </Text>
+                    <Text
+                      style={[
+                        styles.familySub,
+                        { color: colors.inkSecondary, fontFamily: fonts.body },
+                      ]}>
+                      Match photos for parents or spouse
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.inkSecondary} />
+                </Pressable>
+              </>
+            )}
           </View>
 
           {/* Appearance → Font Dropdown Card */}
@@ -431,27 +436,31 @@ export default function ProfileScreen() {
               </View>
             )}
 
-            <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
+            {FEATURE_FLAGS.ENABLE_FAMILY_FACES && (
+              <>
+                <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
 
-            <Pressable
-              onPress={() => router.push('/(app)/family-faces')}
-              style={styles.prefRow}>
-              <Ionicons name="people-outline" size={19} color={colors.inkSecondary} />
-              <View style={styles.prefTextCol}>
-                <Text
-                  style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
-                  Family &amp; Friends
-                </Text>
-                <Text
-                  style={[
-                    styles.prefSub,
-                    { color: colors.inkSecondary, fontFamily: fonts.body },
-                  ]}>
-                  Manage AI face groups
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color={colors.inkSecondary} />
-            </Pressable>
+                <Pressable
+                  onPress={() => router.push('/(app)/family-faces')}
+                  style={styles.prefRow}>
+                  <Ionicons name="people-outline" size={19} color={colors.inkSecondary} />
+                  <View style={styles.prefTextCol}>
+                    <Text
+                      style={[styles.prefLabel, { color: colors.ink, fontFamily: fonts.bodyMedium }]}>
+                      Family &amp; Friends
+                    </Text>
+                    <Text
+                      style={[
+                        styles.prefSub,
+                        { color: colors.inkSecondary, fontFamily: fonts.body },
+                      ]}>
+                      Manage AI face groups
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={17} color={colors.inkSecondary} />
+                </Pressable>
+              </>
+            )}
 
             <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
 

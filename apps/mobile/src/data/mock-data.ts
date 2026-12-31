@@ -15,6 +15,8 @@ export type EventPhoto = {
   id: string;
   eventId: string;
   url: string;
+  thumbUrl?: string;
+  mimeType?: string;
   caption: string;
   category: string;
   dateGroup: string;

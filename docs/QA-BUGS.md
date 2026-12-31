@@ -19,12 +19,13 @@
 | **BUG-003** | Profile Tab / Typography | Hide the `App Font` selector option in Profile (keep code/flag accessible to re-enable in the future) and set **Bricolage Grotesque** (`modern-studio`) as the default font. | Open |
 | **BUG-004** | Brand Logo (`PS` circle) | Logo image on Sign In & Home header shows `"SINCE 1999"` beneath the monogram — violates `AGENTS.md` Rule 5 (never mention founding/brand year). | Open |
 | **BUG-005** | Auth (`sign-in.tsx`) | **Forgot / Reset Password** flow is completely missing when using `Use password instead`. | Open |
-| **BUG-006** | Home & Events (Signed-in) | Signed-in Home shows `4 EVENTS` all labeled `Public` with **`0 Photos`** and broken gray cover placeholders (including broken category circle images for `Wedding`, `Sangeet`, `Reception`). | Open |
+| **BUG-006** | Home & Events (Signed-in) | Signed-in Home shows `6 EVENTS` all with **`0 Photos`** and broken cover placeholders. **Root cause:** Supabase `photos_select_approved_or_mod` / `can_view_approved_photo()` does NOT allow `authenticated` users to read `events.is_public = true` photos (only `anon` has `photos_select_anon`), and `'guest'` members with `folder_id IS NULL` are also blocked. | Open |
 | **BUG-007** | Event Detail (`[id].tsx`) | Signed-in `Purusharth Studio Showcase` shows `"No photos in this view"` (`0` photos), whereas logged-out Portfolio showed `1` photo. | Open |
 | **BUG-008** | Face Match (`face-match.tsx`) | Copy says `"Prototype Consent: ..."` and `"match against R2"` — remove `"Prototype"` and internal infra jargon (`R2`) from client-facing UI. | Open |
 | **BUG-009** | Media / Instagram Assets | `Brand/instagram/media/posts/` only has low-res `360x640` / `640x640` thumbnails; need to pull newer high-res `@purusharth_studio_` images and organize Public + Private base events. | Open |
 | **BUG-010** | Android Build (Dev Infra) | Multi-ABI Gradle build (`armeabi-v7a`) fails on Windows `ninja.exe` 260-char path limit (`react-native-reanimated`); shorten subproject `buildDir` in `apps/mobile/android/build.gradle`. | Open |
-| **FEAT-001** | Media / Video Support | Support `.mp4` / `video/*` in `packages/shared` schemas & mappers, gallery video badges, and native video playback in `photo/[id].tsx` (`expo-video`), seeded with `@purusharth_studio_` Reels. | In Progress |
+| **BUG-011** | Profile Tab (`Sign Out`) | Tapping `Sign Out` shows `"Sign Out Failed — Please try again."` alert instead of signing out cleanly. | Open |
+| **FEAT-001** | Media / Video Support | Support `.mp4` / `video/*` in `packages/shared` schemas & mappers, gallery video badges, and native video playback in `photo/[id].tsx` (`expo-video`), seeded with `@purusharth_studio_` Reels. | Implemented (Typecheck Pass; Rebuild APK to Test) |
 
 ---
 

@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useMemo, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -22,11 +23,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { savePhotosToDevice } from '@/lib/bulk-save';
 
 export default function PhotoLightboxScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, eventId, filter, scope } = useLocalSearchParams<{
+    id: string;
+    eventId?: string;
+    filter?: string;
+    scope?: string;
+  }>();
   const { fonts } = useTheme();
   const {
     events,
     photos,
+    participants,
     faceMatchPhotos,
     favouriteIds,
     albumPickIds,
@@ -35,12 +42,38 @@ export default function PhotoLightboxScreen() {
     deletePhoto,
   } = useStudio();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [sharingBusy, setSharingBusy] = useState(false);
 
-  const allPhotos = useMemo(
-    () => [...photos.filter((p) => p.moderationStatus === 'approved'), ...faceMatchPhotos],
-    [photos, faceMatchPhotos]
-  );
+  const allPhotos = useMemo(() => {
+    const approved = photos.filter((p) => p.moderationStatus === 'approved');
+    const target = [...approved, ...faceMatchPhotos].find((p) => p.id === id);
+    const effectiveEventId = eventId ?? target?.eventId;
+
+    let scoped: typeof approved;
+    if (scope === 'favourites') {
+      const pool = [...approved, ...faceMatchPhotos];
+      scoped = pool.filter(
+        (p) => favouriteIds.includes(p.id) && (!eventId || p.eventId === eventId)
+      );
+    } else if (scope === 'face-match') {
+      scoped = faceMatchPhotos.filter((p) => !effectiveEventId || p.eventId === effectiveEventId);
+    } else {
+      scoped = approved.filter((p) => !effectiveEventId || p.eventId === effectiveEventId);
+      if (filter === 'Favourites') {
+        scoped = scoped.filter((p) => favouriteIds.includes(p.id));
+      } else if (filter === 'My Photos') {
+        scoped = scoped.filter((p) => p.countsTowardUserQuota);
+      } else if (filter && filter !== 'All Photos') {
+        scoped = scoped.filter((p) => p.category === filter);
+      }
+    }
+
+    if (scoped.length === 0 && target) {
+      return [target];
+    }
+    return scoped;
+  }, [photos, faceMatchPhotos, favouriteIds, id, eventId, filter, scope]);
 
   const initialIndex = Math.max(
     0,
@@ -52,6 +85,13 @@ export default function PhotoLightboxScreen() {
   const event = events.find((e) => e.id === photo?.eventId) ?? events[0];
   const isFav = photo ? favouriteIds.includes(photo.id) : false;
   const isAlbumPick = photo ? albumPickIds.includes(photo.id) : false;
+  const isVideo = Boolean(
+    photo && (photo.mimeType?.toLowerCase().startsWith('video/') || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(photo.url))
+  );
+  const videoPlayer = useVideoPlayer(isVideo && photo ? photo.url : null, (player) => {
+    player.loop = true;
+    player.play();
+  });
 
   // UI-thread gesture shared values (never read/write during render!)
   const translateX = useSharedValue(0);
@@ -160,10 +200,11 @@ export default function PhotoLightboxScreen() {
       }
       const canShareFile = await Sharing.isAvailableAsync();
       if (canShareFile && photo.url) {
-        const dest = new File(Paths.cache, `purusharth-share-${photo.id}.jpg`);
+        const ext = isVideo ? 'mp4' : 'jpg';
+        const dest = new File(Paths.cache, `purusharth-share-${photo.id}.${ext}`);
         const downloaded = await File.downloadFileAsync(photo.url, dest, { idempotent: true });
         await Sharing.shareAsync(downloaded.uri, {
-          mimeType: 'image/jpeg',
+          mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
           dialogTitle: `${event.title} — Purusharth Studio`,
         });
       } else {
@@ -226,17 +267,29 @@ export default function PhotoLightboxScreen() {
           </Pressable>
         </View>
 
-        {/* Gesture-driven Photo Stage */}
-        <GestureDetector gesture={composed}>
-          <Animated.View style={[styles.stage, stageAnimStyle]}>
-            <Image
-              source={{ uri: photo.url }}
+        {/* Gesture-driven Photo / Video Stage */}
+        {isVideo ? (
+          <View style={styles.stage}>
+            <VideoView
+              player={videoPlayer}
               style={styles.photo}
+              nativeControls
               contentFit="contain"
-              transition={180}
+              allowsPictureInPicture
             />
-          </Animated.View>
-        </GestureDetector>
+          </View>
+        ) : (
+          <GestureDetector gesture={composed}>
+            <Animated.View style={[styles.stage, stageAnimStyle]}>
+              <Image
+                source={{ uri: photo.url }}
+                style={styles.photo}
+                contentFit="contain"
+                transition={180}
+              />
+            </Animated.View>
+          </GestureDetector>
+        )}
 
         {/* Side Arrows (helpful on web / quick taps) */}
         <Pressable onPress={goPrev} style={[styles.navArrow, styles.navLeft]}>
@@ -254,12 +307,12 @@ export default function PhotoLightboxScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
-              {allPhotos.map((item) => {
+              {allPhotos.map((item, idx) => {
                 const isActive = item.id === photo.id;
                 return (
                   <Pressable
                     key={item.id}
-                    onPress={() => router.replace(`/(app)/photo/${item.id}`)}
+                    onPress={() => setCurrentIndex(idx)}
                     style={{
                       width: 44,
                       height: 44,
@@ -269,7 +322,7 @@ export default function PhotoLightboxScreen() {
                       borderColor: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
                       opacity: isActive ? 1 : 0.65,
                     }}>
-                    <Image source={{ uri: item.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                    <Image source={{ uri: item.thumbUrl || item.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                   </Pressable>
                 );
               })}
@@ -329,7 +382,12 @@ export default function PhotoLightboxScreen() {
               </Text>
             </Pressable>
 
-            {event.accessLabel === 'Admin' || event.accessLabel === 'Studio Admin' ? (
+            <Pressable onPress={() => setInfoModalOpen(true)} style={styles.actionItem}>
+              <Ionicons name="information-circle-outline" size={20} color={tokenColors.lightboxInk} />
+              <Text style={[styles.actionLabel, { fontFamily: fonts.bodyMedium }]}>Info</Text>
+            </Pressable>
+
+            {(event.accessLabel === 'Admin' || event.accessLabel === 'Studio Admin') && (
               <Pressable onPress={onDelete} style={styles.actionItem}>
                 <Ionicons name="trash-outline" size={20} color="#F2A69D" />
                 <Text
@@ -340,17 +398,125 @@ export default function PhotoLightboxScreen() {
                   Delete
                 </Text>
               </Pressable>
-            ) : (
-              <Pressable
-                onPress={() => Alert.alert(photo.caption, `${event.title} · ${photo.dateGroup}`)}
-                style={styles.actionItem}>
-                <Ionicons name="ellipsis-horizontal" size={20} color={tokenColors.lightboxInk} />
-                <Text style={[styles.actionLabel, { fontFamily: fonts.bodyMedium }]}>Info</Text>
-              </Pressable>
             )}
           </View>
         </View>
       </SafeAreaView>
+
+      {/* Photo Details Bottom Sheet */}
+      <Modal
+        visible={infoModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setInfoModalOpen(false)}>
+        <Pressable
+          onPress={() => setInfoModalOpen(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.68)', justifyContent: 'flex-end' }}>
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#241F1E',
+              borderTopLeftRadius: 26,
+              borderTopRightRadius: 26,
+              padding: 22,
+              paddingBottom: 32,
+              gap: 14,
+              borderTopWidth: 1,
+              borderColor: 'rgba(255,255,255,0.12)',
+            }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: '#F8F6F1' }}>
+                  Photo Details
+                </Text>
+                <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: '#B6988F' }} numberOfLines={1}>
+                  {photo.caption}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setInfoModalOpen(false)}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Ionicons name="close" size={18} color="#F8F6F1" />
+              </Pressable>
+            </View>
+
+            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.09)' }} />
+
+            {[
+              { label: 'Event', value: event.title },
+              { label: 'Album', value: photo.category || event.category || 'Highlights' },
+              { label: 'Taken / Added', value: photo.dateGroup || 'Recent' },
+              {
+                label: 'Quality & Format',
+                value: `${photo.originalLocation === 'nas_synced' ? 'Studio Original (NAS)' : 'High-Res Cloud'}${photo.sizeMb > 0 ? ` · ${photo.sizeMb} MB` : ''}${photo.mimeType ? ` · ${photo.mimeType.split('/')[1]?.toUpperCase()}` : ''}`,
+              },
+              {
+                label: 'Uploaded By',
+                value:
+                  participants.find(
+                    (p) => p.eventId === photo.eventId && p.name && p.id === photo.uploadedBy
+                  )?.name ||
+                  (photo.countsTowardUserQuota ? 'Event Guest' : 'Purusharth Studio'),
+              },
+              {
+                label: 'Status',
+                value:
+                  photo.moderationStatus === 'approved'
+                    ? 'Approved'
+                    : photo.moderationStatus === 'pending'
+                      ? 'Pending Review'
+                      : 'Rejected',
+              },
+            ].map((row) => (
+              <View
+                key={row.label}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                }}>
+                <Text style={{ fontFamily: fonts.body, fontSize: 13, color: '#9E948E' }}>
+                  {row.label}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: fonts.bodyMedium,
+                    fontSize: 13.5,
+                    color: '#F8F6F1',
+                    textAlign: 'right',
+                    flexShrink: 1,
+                  }}
+                  numberOfLines={2}>
+                  {row.value}
+                </Text>
+              </View>
+            ))}
+
+            <Pressable
+              onPress={() => setInfoModalOpen(false)}
+              style={{
+                marginTop: 6,
+                height: 46,
+                borderRadius: 14,
+                backgroundColor: '#8C5851',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14, color: '#FFFFFF' }}>
+                Done
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Custom Permanent Delete Confirmation Modal */}
       <Modal

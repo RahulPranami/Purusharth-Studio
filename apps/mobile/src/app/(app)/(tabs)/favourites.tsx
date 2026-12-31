@@ -201,7 +201,18 @@ export default function FavouritesScreen() {
                       return (
                         <Pressable
                           key={photo.id}
-                          onPress={() => (selectMode ? toggleSelect(photo.id) : router.push(`/(app)/photo/${photo.id}`))}
+                          onPress={() =>
+                            selectMode
+                              ? toggleSelect(photo.id)
+                              : router.push({
+                                  pathname: '/(app)/photo/[id]',
+                                  params: {
+                                    id: photo.id,
+                                    scope: 'favourites',
+                                    ...(eventFilter !== 'ALL' ? { eventId: eventFilter } : {}),
+                                  },
+                                })
+                          }
                           style={styles.tile}>
                           <Image
                             source={{ uri: photo.url }}
