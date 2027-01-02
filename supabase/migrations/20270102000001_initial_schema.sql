@@ -136,64 +136,6 @@ as $$
   );
 $$;
 
-create or replace function private.is_event_admin(p_event_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select (select private.is_studio_staff())
-    or exists (
-      select 1
-      from public.event_members em
-      where em.event_id = p_event_id
-        and em.user_id = (select auth.uid())
-        and em.role = 'event_admin'
-    );
-$$;
-
-create or replace function private.is_event_member(p_event_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select (select private.is_studio_staff())
-    or exists (
-      select 1
-      from public.event_members em
-      where em.event_id = p_event_id
-        and em.user_id = (select auth.uid())
-    );
-$$;
-
-create or replace function private.can_view_event(p_event_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.events e
-    where e.id = p_event_id
-      and e.deleted_at is null
-      and (
-        e.is_public = true
-        or (select private.is_studio_staff())
-        or exists (
-          select 1
-          from public.event_members em
-          where em.event_id = e.id
-            and em.user_id = (select auth.uid())
-        )
-      )
-  );
-$$;
-
 create or replace function private.generate_event_code()
 returns text
 language sql
@@ -269,6 +211,65 @@ create table public.event_invites (
   created_at timestamptz not null default timezone('utc', now()),
   check (max_uses is null or uses_count <= max_uses)
 );
+
+-- Event-scoped RLS predicates (defined after events & event_members exist)
+create or replace function private.is_event_admin(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select private.is_studio_staff())
+    or exists (
+      select 1
+      from public.event_members em
+      where em.event_id = p_event_id
+        and em.user_id = (select auth.uid())
+        and em.role = 'event_admin'
+    );
+$$;
+
+create or replace function private.is_event_member(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select private.is_studio_staff())
+    or exists (
+      select 1
+      from public.event_members em
+      where em.event_id = p_event_id
+        and em.user_id = (select auth.uid())
+    );
+$$;
+
+create or replace function private.can_view_event(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.events e
+    where e.id = p_event_id
+      and e.deleted_at is null
+      and (
+        e.is_public = true
+        or (select private.is_studio_staff())
+        or exists (
+          select 1
+          from public.event_members em
+          where em.event_id = e.id
+            and em.user_id = (select auth.uid())
+        )
+      )
+  );
+$$;
 
 -- -----------------------------------------------------------------------------
 -- 5. Media (storage-agnostic, photos + videos) & Favourites
