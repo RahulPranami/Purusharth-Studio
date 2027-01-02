@@ -1,6 +1,6 @@
 "use client";
 
-import { SignInButton, useAuth } from "@clerk/nextjs";
+import { SignInTrigger, useSupabaseAuth } from "@/components/auth-provider";
 import { canManageParticipants, canShareElevatedInvites } from "@purusharth/shared";
 import {
   ArrowLeft,
@@ -26,7 +26,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { LuxuryQR } from "@/components/luxury-qr";
-import { EventAccessRole, normalizeToFourRole, SEED_PHOTOS, useStudioStore } from "@/components/studio-store";
+import { EventAccessRole, normalizeToFourRole, useStudioStore } from "@/components/studio-store";
 import { downloadPhotosAsZip, downloadSinglePhoto } from "@/lib/bulk-download";
 import { summarizeUploadQueue, type QueuedUploadItem } from "@/lib/upload-queue";
 import { useIsHydrated } from "@/lib/use-is-hydrated";
@@ -35,7 +35,7 @@ const FILTERS = ["All Photos", "My Photos", "Favourites", "Highlights", "Wedding
 
 function EventDetailContent() {
   const params = useParams<{ id: string }>();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useSupabaseAuth();
   const {
     events,
     photos,
@@ -66,7 +66,7 @@ function EventDetailContent() {
   } = useStudioStore();
 
   const isHydrated = useIsHydrated();
-  const event = useMemo(() => events.find((e) => e.id === params.id) ?? events[0], [events, params.id]);
+  const event = useMemo(() => events.find((e) => e.id === params.id) ?? events[0] ?? null, [events, params.id]);
   const [filter, setFilter] = useState("All Photos");
   const [sortNewest, setSortNewest] = useState(true);
   const [selectMode, setSelectMode] = useState(false);
@@ -87,7 +87,7 @@ function EventDetailContent() {
   const [settingsTitle, setSettingsTitle] = useState("");
   const [settingsDate, setSettingsDate] = useState("");
   const [settingsCoverUrl, setSettingsCoverUrl] = useState("");
-  const [settingsDest, setSettingsDest] = useState<typeof event.destination>("Both");
+  const [settingsDest, setSettingsDest] = useState<"Cloud R2" | "Studio NAS Sync" | "Both">("Both");
   const [settingsAllowUploads, setSettingsAllowUploads] = useState(true);
   const [settingsPublic, setSettingsPublic] = useState(false);
   const [settingsError, setSettingsError] = useState("");
@@ -106,12 +106,14 @@ function EventDetailContent() {
 
   const eventSubmissions = useMemo(
     () =>
-      photos.filter(
-        (p) =>
-          p.eventId === event.id &&
-          (p.countsTowardUserQuota || p.moderationStatus !== "approved")
-      ),
-    [photos, event.id]
+      event
+        ? photos.filter(
+            (p) =>
+              p.eventId === event.id &&
+              (p.countsTowardUserQuota || p.moderationStatus !== "approved")
+          )
+        : [],
+    [photos, event]
   );
 
   const uploadSummary = useMemo(() => summarizeUploadQueue(uploadQueue), [uploadQueue]);
@@ -120,11 +122,12 @@ function EventDetailContent() {
   const canManageEvent = canManageParticipants(actorRole);
   const canInviteAdmin = canShareElevatedInvites(actorRole);
   const eventParticipants = useMemo(
-    () => participants.filter((p) => p.eventId === event.id),
-    [participants, event.id]
+    () => (event ? participants.filter((p) => p.eventId === event.id) : []),
+    [participants, event]
   );
 
   const openSettingsModal = () => {
+    if (!event) return;
     setSettingsTitle(event.title);
     setSettingsDate(event.date);
     setSettingsCoverUrl(event.coverUrl);
@@ -149,21 +152,20 @@ function EventDetailContent() {
   const [scanning, setScanning] = useState(false);
 
   // Strict quarantine: pending uploads stay invisible until Studio Console approves them!
-  // Gate client-persisted photos until after hydration so SSR and initial client render match.
   const visiblePhotos = useMemo(() => {
-    const sourcePhotos = isHydrated ? photos : SEED_PHOTOS;
+    if (!event) return [];
+    const sourcePhotos = isHydrated ? photos : [];
     const approved = sourcePhotos.filter((p) => p.eventId === event.id && p.moderationStatus === "approved");
-    const base = approved.length ? approved : sourcePhotos.filter((p) => p.moderationStatus === "approved");
     const filtered =
       filter === "All Photos"
-        ? base
+        ? approved
         : filter === "My Photos"
-          ? base.filter((p) => p.matchedFace && faceMatchDecisions[p.id] !== "reported")
+          ? approved.filter((p) => p.matchedFace && faceMatchDecisions[p.id] !== "reported")
           : filter === "Favourites"
-            ? base.filter((p) => favouriteIds.includes(p.id))
-            : base.filter((p) => p.category === filter);
+            ? approved.filter((p) => favouriteIds.includes(p.id))
+            : approved.filter((p) => p.category === filter);
     return sortNewest ? filtered : [...filtered].reverse();
-  }, [isHydrated, photos, event.id, filter, favouriteIds, faceMatchDecisions, sortNewest]);
+  }, [isHydrated, photos, event, filter, favouriteIds, faceMatchDecisions, sortNewest]);
 
   const myPhotosConfirmedCount = useMemo(
     () =>
@@ -348,6 +350,27 @@ function EventDetailContent() {
 
   const activePhoto = lightboxIdx !== null ? visiblePhotos[lightboxIdx] : null;
 
+  if (!event) {
+    return (
+      <div
+        className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-3xl border p-10 text-center"
+        style={{ backgroundColor: "var(--ps-surface)", borderColor: "var(--ps-border)" }}
+      >
+        <h1 className="font-display text-3xl tracking-tight">Gallery not found</h1>
+        <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
+          This event does not exist in the database yet or requires sign-in to view.
+        </p>
+        <Link
+          href="/"
+          className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+          style={{ backgroundColor: "var(--ps-primary)" }}
+        >
+          Back to Galleries
+        </Link>
+      </div>
+    );
+  }
+
   if (!event.isPublic && !isLoaded) {
     return (
       <div className="mx-auto h-72 max-w-md animate-pulse rounded-3xl border" style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }} />
@@ -365,7 +388,7 @@ function EventDetailContent() {
           Sign in with Google or email to view <strong>{event.title}</strong>.
         </p>
         <div className="mt-2 flex flex-col gap-2 w-full">
-          <SignInButton mode="redirect">
+          <SignInTrigger>
             <button
               type="button"
               className="w-full rounded-full py-3 text-sm font-semibold text-white transition hover:opacity-90"
@@ -373,7 +396,7 @@ function EventDetailContent() {
             >
               Sign In to Unlock
             </button>
-          </SignInButton>
+          </SignInTrigger>
           <Link href="/" className="py-2 text-xs font-medium" style={{ color: "var(--ps-ink-secondary)" }}>
             Back to Public Portfolios
           </Link>
@@ -849,7 +872,10 @@ function EventDetailContent() {
 
       {/* Espresso Charcoal #1A1615 Fullscreen Lightbox */}
       {activePhoto && lightboxIdx !== null && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-between p-5" style={{ backgroundColor: "#1A1615", color: "#F8F6F1" }}>
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-between p-5"
+          style={{ backgroundColor: "var(--ps-lightbox-bg)", color: "var(--ps-lightbox-ink)" }}
+        >
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="font-display text-xl">{event.title}</h3>

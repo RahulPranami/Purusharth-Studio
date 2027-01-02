@@ -14,8 +14,16 @@ import {
   type OriginalLocation,
   type RawDbPhotoRow,
   type Role,
+  type ServicePackage,
 } from "@purusharth/shared";
 import { deletePhotoBlob, loadPhotoBlobUrl, savePhotoBlob } from "@/lib/photo-blob-store";
+import {
+  buildMediaUrl,
+  fetchActiveServicePackagesFromDb,
+  fetchApprovedMediaFromDb,
+  fetchPublicEventsFromDb,
+  isWebSupabaseConfigured,
+} from "@/lib/supabase-rest";
 
 export type FontThemeId = "bricolage" | "instrument" | "fraunces" | "playfair";
 export type DemoRole = "owner" | "staff" | "client";
@@ -152,138 +160,15 @@ export type WebCloseFriend = {
   avatarUrl: string;
 };
 
-const SEED_EVENTS: WebEvent[] = [
-  {
-    id: "vidhi-raj",
-    code: "OXSUB0",
-    title: "Vidhi & Raj",
-    date: "10 Dec 2025",
-    category: "Wedding",
-    photoCount: 108,
-    accessLabel: "Guest Access",
-    newPhotosCount: 74,
-    coverUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBz-C2kYKaViwKgnd21DARq9ga7Cdb8O4ryH5s28WWAt7gyTPJZNytB881DeJqd5rqA1KhFmGtZyoIh2IGqNL6m_XdY2OB9C2g9PGG6N5AM_swju3_gFE2RLdmd4ZdFecRzhhDi8VvFEpcgC7Y3066xs9eP92wSb4py5vFpb2-c6P71M6jusU5LLGMaWfQqIxUQYb48zDRYT9zar4RxCYarSfTtfHGqm6hQ0-bhRJlouoQ_bNtQXppcjcw8ChKldg",
-    matchedCount: 12,
-    allowGuestUploads: true,
-    destination: "Both",
-    isPublic: false,
-  },
-  {
-    id: "parth-prashansha",
-    code: "PRTH25",
-    title: "Parth & Prashansha",
-    date: "22 Nov 2025",
-    category: "Engagement",
-    photoCount: 240,
-    accessLabel: "Full Access",
-    coverUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuDM4dhx9uF5cruFb1FIzoaEKT-x-4LU8Ws6vYUcNDbehtSdE4GX8G4OBR_0NSimS3JGE9bO4eet4_W-2Fs8MyX8Mx-20wk1iuyYoJfDIDqTJsz8ZIv-gpK_gXkXWbwxQ0oPnClVKnwDS_YHWzqKkF8zLgQUyICkZTCRvnDAzUhMp9i3pnFp9heQBn0R_jz7uwAXTBYUhu9lyXFrQ67QnpTTpd0CLbIqhcH5SS1-QlV4D7joeQ_s4uT-N0k3KKDoZw",
-    matchedCount: 8,
-    allowGuestUploads: true,
-    destination: "Cloud R2",
-    isPublic: true,
-  },
-  {
-    id: "udaipur-royal",
-    code: "UDPR25",
-    title: "Aanya & Dev",
-    date: "14 Oct 2025",
-    category: "Wedding",
-    photoCount: 162,
-    accessLabel: "Full Access",
-    coverUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg",
-    matchedCount: 0,
-    allowGuestUploads: false,
-    destination: "Cloud R2",
-    isPublic: true,
-  },
-  {
-    id: "oberoi-soiree",
-    code: "OBRI25",
-    title: "Meera & Rohan",
-    date: "29 Sep 2025",
-    category: "Reception",
-    photoCount: 118,
-    accessLabel: "Full Access",
-    coverUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg",
-    matchedCount: 0,
-    allowGuestUploads: false,
-    destination: "Cloud R2",
-    isPublic: true,
-  },
-];
-
-export const SEED_PHOTOS: WebPhoto[] = [
-  { id: "p1", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuCWTtr3CEna41pmbOxnSUkXQthEuepvmXi7yy7KisEnvgx-aZsiJQ7C_zhCnSQnlOMH_HxpXAeaYmx1KNGqrrLiRg1vqTnvR3u8kba5_o6Wevg5OKXTkpHF7cYRk92yHekhUDKp5kIUxYdWKtmPF0SB-r43cHzPgbzodrdwyOa90Json6k7iNcPoVUMApupM3P9M2OxYxPdRswpC1aG_Z5i5cBv3WMVHh-czuKUsh8yGUhDLPqjoU9eSWSgdxGTHA", caption: "Sacred Mandap", category: "Wedding", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
-  { id: "p2", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuDut48-ftGvi0Osp5KO9snGVXu6Gu1d7f4_yn7wUeu61up6fMFtHTBC-1iQ_amfIfJ65fkMU-8y02hwpFs2B0dGCr52JOiUnoRop8G1Nk2UnEjMdmzvF-S7oIiKZBsSjJiksNWBZ1sLl3GilLHc7dzCF6xMtcbNeyFqcA1p-rqqpj1J48l_QVBIJJvI57kTmtDtKsBkcsxlyFgl0dEfjrjgC2S8MsGmOY-insRVryJ0DnHman4gUGKTF0GlKyut9g", caption: "Bridal Golden Veil", category: "Highlights", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
-  { id: "p3", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBTXDJJmK_wKF9zSdL79CakRr-EI7s4pFtFf_0LYRkm80hkT4dPs4prq8U51J2ixVUUuB9IIEmqVZuoF0tCX1Inu75MRkOz57L78XvY52IS5n5-kzsmhzAAiGddL9W7Ctb9ZqN8x530rWK_LQE8bl7j_gdv7rQzg9CzXtdgLPc74wYqVWYfG6L53TR_2AzcxU4IVUMcaxPTvydBlzOKeufhSMG8y0lfrDgrqsq5ju0F3iYntFvq6w_sFON6MjHwUA", caption: "Twilight Vows", category: "Wedding", dateGroup: "12 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.5 },
-  { id: "p4", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBy5iGGynIfTxIjeQZZWwy7cB7SExia5SadJrScwKQxWzjVatSIMvPnQDb1C3BX0ONQHUNxKpz7BV6ADYIpombJ1ZUIaqRcIee2V6FnOL3wjPnuUpmu3fKMbo0U_CSbAXRQq-MyAm3s1uZWkMPZL09_g90GoCRG9zZnABZp3lVlUxeyResaK3cpR7jYNNP8zdNe3fdcsKQgwENHHgmRsGwvCMco9ZhXK51dEVTACUxF_sRPwLgZCFK0tJnF7rTC6Q", caption: "Heirloom Mehendi", category: "Highlights", dateGroup: "10 December 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.2 },
-  { id: "p5", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuAsTED8jENfWMI1SJYFuBkMK0JWIaktKfRULEgKrJcviXZgSVgI5tXyU0r-kagf3FYTbpJD2gWsnUfAz8PxCjaBMrKWS_OUn0cgvpl6W7PotdHDZJsOkosmFJQKFUbSj4mcp_S8spcqYRR4GczM_mwxVgY6ZKi6Inqc7fFtkcN3IFM-INUpPNmt2lBUpgeIRbUsUKIGVmDtbS_KhPFzE6T8FMbflsjB4P3cCkObliJp-h9HE7ywlfWo6a3-s8DYgA", caption: "Family Blessings", category: "Wedding", dateGroup: "10 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
-  { id: "p6", eventId: "parth-prashansha", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuDM4dhx9uF5cruFb1FIzoaEKT-x-4LU8Ws6vYUcNDbehtSdE4GX8G4OBR_0NSimS3JGE9bO4eet4_W-2Fs8MyX8Mx-20wk1iuyYoJfDIDqTJsz8ZIv-gpK_gXkXWbwxQ0oPnClVKnwDS_YHWzqKkF8zLgQUyICkZTCRvnDAzUhMp9i3pnFp9heQBn0R_jz7uwAXTBYUhu9lyXFrQ67QnpTTpd0CLbIqhcH5SS1-QlV4D7joeQ_s4uT-N0k3KKDoZw", caption: "Candlelit Pavilion", category: "Engagement", dateGroup: "22 November 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.0 },
-  { id: "pub-u1", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-01.jpg", caption: "Courtyard Portrait", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
-  { id: "pub-u2", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg", caption: "Golden Hour Walk", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
-  { id: "pub-u3", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg", caption: "Twilight Celebration", category: "Highlights", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.7 },
-  { id: "pub-o1", eventId: "oberoi-soiree", url: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg", caption: "Evening Toast", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.6 },
-  { id: "pub-o2", eventId: "oberoi-soiree", url: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-02.jpg", caption: "First Dance", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
-  { id: "pend-w1", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuC9zaZzImFvRcKy4vukHS2hmISC8dkJ5w8kC3DEXFyKAofG28TjBFEhmQmtXpApCDJEC3bLn8jlEVdwUFHdtLCUgY6maT_yy-iNnYcsbi0aV7tOLsdoOEU4Wm-uV_TsqocXkGdRYM_3R25oKtZYMznqy_luqv7JDfAZfGWmfJbKGp1wxU-VCdOnwl1M6lxneGHFGCE-PJmNsTSmgqSEL_jK7AgGVQot0u-Njqrx26HhY4g8_408SU_EcJYHTlOSOQ", caption: "Guest Candid · Baraat", category: "Wedding", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Jisha Shah (Guest)", countsTowardUserQuota: true, sizeMb: 6.4 },
-  { id: "pend-w2", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBMFJD7-BmLazFNtZAM5Qlw6KmVdYejcRUJpcSuTZKCsTkSTsCa-SHSwAmdghjQuymZRJfkc5U2v2D3qtySFRPnLN1d5pZsIohxdkIhCkjSTzoEIU4hSramIWkN_NtvrQdgZe0tg62eKXmBmwlt6hQ9wEsHhcChqLImmuY1kmljM1up6eMUCzCsJz_dbmWqAf-PFPZkSuKZU63zxMd9RZqfW58gLZwWvHCw1-8_9fZerb4OGEDNUGzHseKIQ_hgBg", caption: "Phone Shot · Flower Shower", category: "Highlights", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Rohan Mehta (Full Access)", countsTowardUserQuota: true, sizeMb: 5.2 },
-];
-
-const SEED_PARTICIPANTS: WebParticipant[] = [
-  { id: "u1", eventId: "vidhi-raj", name: "Vidhi Patel", email: "vidhi.patel@gmail.com", role: "Admin", inviteStatus: "Active", usedMb: 1240, quotaMb: 2048 },
-  { id: "u2", eventId: "vidhi-raj", name: "Jisha Shah", email: "jisha.shah@gmail.com", role: "Guest", inviteStatus: "Active", usedMb: 1740, quotaMb: 2048 },
-  { id: "u3", eventId: "vidhi-raj", name: "Rohan Mehta", email: "rohan.mehta@gmail.com", role: "Guest", inviteStatus: "Invited", usedMb: 860, quotaMb: 2048 },
-];
-
-const SEED_NOTIFS: WebNotification[] = [
-  { id: "n1", eventId: "vidhi-raj", title: "12 new photos of you found", eventTitle: "Vidhi & Raj", timeAgo: "2h ago", unread: true },
-  { id: "n2", eventId: "vidhi-raj", title: "74 wedding photos uploaded by Purusharth Studio", eventTitle: "Vidhi & Raj", timeAgo: "Yesterday", unread: true },
-  { id: "n3", eventId: "parth-prashansha", title: "You were granted Full Access", eventTitle: "Parth & Prashansha", timeAgo: "3d ago", unread: true },
-];
-
-const SEED_LOGS: WebAuditLog[] = [
-  { id: "l1", actor: "Dhaval Kakadiya", action: "APPROVE", summary: "Published 74 studio originals to Vidhi & Raj", createdAt: "Today, 10:15 AM" },
-  { id: "l2", actor: "Dhaval Kakadiya", action: "ROLE_CHANGE", summary: "Upgraded Rohan Mehta to Full Access", createdAt: "Yesterday, 6:40 PM" },
-];
-
-const SEED_FAMILY_FACES: WebFamilyFace[] = [
-  {
-    id: "ff-1",
-    name: "Aanya Shah",
-    relation: "PRIMARY",
-    matchedPhotos: 28,
-    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg",
-    autoMatch: true,
-  },
-  {
-    id: "ff-2",
-    name: "Kiran Pancholi",
-    relation: "PARENT",
-    matchedPhotos: 14,
-    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg",
-    autoMatch: true,
-  },
-];
-
-const SEED_CLOSE_FRIENDS: WebCloseFriend[] = [
-  {
-    id: "cf-1",
-    name: "Parth & Prashansha",
-    sharedEvents: 2,
-    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-02.jpg",
-  },
-  {
-    id: "cf-2",
-    name: "Rohan Mehta",
-    sharedEvents: 1,
-    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg",
-  },
-];
+// No hardcoded mock or static events, photos, participants, notifications, or logs.
+// All runtime content is loaded from Supabase Postgres.
 
 type StoreValue = {
   events: WebEvent[];
   photos: WebPhoto[];
+  servicePackages: ServicePackage[];
+  dbConfigured: boolean;
+  dbLoading: boolean;
   favouriteIds: string[];
   albumPickIds: string[];
   participants: WebParticipant[];
@@ -345,15 +230,18 @@ type StoreValue = {
 const StudioStoreContext = createContext<StoreValue | null>(null);
 
 export function StudioStoreProvider({ children }: { children: React.ReactNode }) {
-  const [events, setEvents] = useState<WebEvent[]>(SEED_EVENTS);
-  const [photos, setPhotos] = useState<WebPhoto[]>(SEED_PHOTOS);
-  const [favouriteIds, setFavouriteIds] = useState<string[]>(["p1", "p3"]);
-  const [albumPickIds, setAlbumPickIds] = useState<string[]>(["p1"]);
-  const [participants, setParticipants] = useState<WebParticipant[]>(SEED_PARTICIPANTS);
-  const [notifications, setNotifications] = useState<WebNotification[]>(SEED_NOTIFS);
-  const [auditLogs, setAuditLogs] = useState<WebAuditLog[]>(SEED_LOGS);
-  const [familyFaces, setFamilyFaces] = useState<WebFamilyFace[]>(SEED_FAMILY_FACES);
-  const [closeFriends] = useState<WebCloseFriend[]>(SEED_CLOSE_FRIENDS);
+  const [events, setEvents] = useState<WebEvent[]>([]);
+  const [photos, setPhotos] = useState<WebPhoto[]>([]);
+  const [servicePackages, setServicePackages] = useState<ServicePackage[]>([]);
+  const [dbConfigured] = useState<boolean>(() => isWebSupabaseConfigured());
+  const [dbLoading, setDbLoading] = useState<boolean>(() => isWebSupabaseConfigured());
+  const [favouriteIds, setFavouriteIds] = useState<string[]>([]);
+  const [albumPickIds, setAlbumPickIds] = useState<string[]>([]);
+  const [participants, setParticipants] = useState<WebParticipant[]>([]);
+  const [notifications, setNotifications] = useState<WebNotification[]>([]);
+  const [auditLogs, setAuditLogs] = useState<WebAuditLog[]>([]);
+  const [familyFaces, setFamilyFaces] = useState<WebFamilyFace[]>([]);
+  const [closeFriends] = useState<WebCloseFriend[]>([]);
   const [fontTheme, setFontThemeState] = useState<FontThemeId>("bricolage");
   const [colorTheme, setColorThemeState] = useState<"light" | "dark">("light");
   const [demoRole, setDemoRoleState] = useState<DemoRole>("owner");
@@ -486,6 +374,64 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           // ignore
         }
       }
+      // Hydrate public showcase events, approved media, and active service packages from Supabase Postgres
+      if (isWebSupabaseConfigured()) {
+        try {
+          const [dbEvents, dbMedia, dbPackages] = await Promise.all([
+            fetchPublicEventsFromDb(),
+            fetchApprovedMediaFromDb(),
+            fetchActiveServicePackagesFromDb(),
+          ]);
+          if (alive) {
+            if (dbPackages) setServicePackages(dbPackages);
+            const mappedMedia: WebPhoto[] = (dbMedia ?? []).map((m) => ({
+              id: m.id,
+              eventId: m.event_id,
+              url: m.external_url || buildMediaUrl(m.object_key) || buildMediaUrl(m.thumb_key),
+              previewUrl: buildMediaUrl(m.thumb_key) || undefined,
+              originalUrl: m.external_url || buildMediaUrl(m.object_key) || undefined,
+              caption: m.caption || "Untitled",
+              category: m.media_type === "video" ? "Video" : "Photo",
+              dateGroup: m.captured_at ? m.captured_at.slice(0, 10) : m.created_at.slice(0, 10),
+              moderationStatus: m.moderation_status,
+              rejectionReason: m.rejection_reason ?? undefined,
+              uploadedBy: m.uploaded_by ?? "",
+              countsTowardUserQuota: m.counts_toward_user_quota,
+              sizeBytes: Number(m.size_bytes ?? 0),
+              sizeMb: Number((Number(m.size_bytes ?? 0) / 1_000_000).toFixed(2)),
+            }));
+            if (dbMedia) setPhotos(mappedMedia);
+            if (dbEvents) {
+              const mediaById = new Map(mappedMedia.map((p) => [p.id, p]));
+              setEvents(
+                dbEvents.map((e) => {
+                  const eventMedia = mappedMedia.filter((m) => m.eventId === e.id);
+                  const cover =
+                    (e.cover_media_id ? mediaById.get(e.cover_media_id)?.url : undefined) ||
+                    eventMedia[0]?.url ||
+                    "";
+                  return {
+                    id: e.id,
+                    code: e.event_code,
+                    title: e.title,
+                    date: e.event_date ?? "",
+                    category: e.category,
+                    photoCount: eventMedia.length,
+                    accessLabel: "Guest Access",
+                    coverUrl: cover,
+                    matchedCount: 0,
+                    allowGuestUploads: e.allow_guest_uploads,
+                    destination: "Cloud R2",
+                    isPublic: e.is_public,
+                  };
+                })
+              );
+            }
+          }
+        } finally {
+          if (alive) setDbLoading(false);
+        }
+      }
       if (savedPhotos) {
         try {
           const parsed = JSON.parse(savedPhotos) as WebPhoto[];
@@ -552,6 +498,9 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
     return {
       events,
       photos,
+      servicePackages,
+      dbConfigured,
+      dbLoading,
       favouriteIds,
       albumPickIds,
       participants,
@@ -658,9 +607,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           name: name.trim(),
           relation,
           matchedPhotos: 0,
-          avatarUrl:
-            options?.avatarUrl ||
-            "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg",
+          avatarUrl: options?.avatarUrl || "",
           autoMatch: true,
           selfieSignature: options?.selfieSignature,
         };
@@ -710,34 +657,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         const parsed = eventCodeSchema.safeParse(raw);
         if (!parsed.success) return null;
         const code = parsed.data;
-        const found = events.find((e) => e.code.toUpperCase() === code);
-        if (found) return found;
-        const added: WebEvent = {
-          id: `event-${code.toLowerCase()}`,
-          code,
-          title: code === "KANKU9" ? "Kanku Pagla — Patel Family" : `Event ${code}`,
-          date: "02 Dec 2025",
-          category: "Kanku Pagla",
-          photoCount: 64,
-          accessLabel: "Guest Access",
-          coverUrl:
-            "https://lh3.googleusercontent.com/aida-public/AB6AXuB_j8dvF9fuW7csEaeM-I5Gv9MDwZmqhc8twZE2JGXTa7ZAf8A6AK088RPrTv7EnjuXa7BoeGzQr9whf2VE5pzh1gH2uyMoWWSFNAKsIw7Cz-aB_TRJBbGg3UKevHfezN7WYa4-KgnoB6ebsdwCQjPEqBSOuQ5ezXmkA0uEfTcHdzRqySg-XhR6QWU0yOg4kuq9wDFUhqpdssOdIjqcjP7O6wjZT0QgmHQdTrDo7YPl8aUDlsBeAP_87wS15VyOaw",
-          matchedCount: 5,
-          allowGuestUploads: true,
-          destination: "Studio NAS Sync",
-        };
-        setEvents((prev) => {
-          const next = [added, ...prev];
-          try {
-            const existingRaw = window.localStorage.getItem("ps_joined_events");
-            const existingJoined = existingRaw ? (JSON.parse(existingRaw) as WebEvent[]) : [];
-            window.localStorage.setItem("ps_joined_events", JSON.stringify([added, ...existingJoined]));
-          } catch {
-            // ignore
-          }
-          return next;
-        });
-        return added;
+        return events.find((e) => e.code.toUpperCase() === code) ?? null;
       },
       createEvent: ({ title, date, category, isPublic }) => {
         const code = `${title.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase() || "EVNT"}${Math.floor(10 + Math.random() * 89)}`;
@@ -749,7 +669,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           category: category.trim() || "Wedding",
           photoCount: 0,
           accessLabel: "Full Access",
-          coverUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-01.jpg",
+          coverUrl: "",
           matchedCount: 0,
           allowGuestUploads: true,
           destination: "Cloud R2",
@@ -840,7 +760,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         const created: WebPhoto = {
           id,
           eventId,
-          url: SEED_PHOTOS[0].url,
+          url: "",
           caption: submission.caption,
           category,
           dateGroup: "Today",
@@ -1182,7 +1102,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("QUOTA_CHANGE", `Set quota to ${quotaMb ? `${Math.round(quotaMb / 1024)} GB` : "Unlimited"}`);
       },
     };
-  }, [events, photos, favouriteIds, albumPickIds, participants, notifications, auditLogs, familyFaces, closeFriends, faceConsentAccepted, selfiePreviewUrl, faceMatchDecisions, eventFaceLabels, fontTheme, colorTheme, demoRole, downloadOriginal, autoApproveStaff, enforceUploadLimits]);
+  }, [events, photos, servicePackages, dbConfigured, dbLoading, favouriteIds, albumPickIds, participants, notifications, auditLogs, familyFaces, closeFriends, faceConsentAccepted, selfiePreviewUrl, faceMatchDecisions, eventFaceLabels, fontTheme, colorTheme, demoRole, downloadOriginal, autoApproveStaff, enforceUploadLimits]);
 
   return <StudioStoreContext.Provider value={value}>{children}</StudioStoreContext.Provider>;
 }

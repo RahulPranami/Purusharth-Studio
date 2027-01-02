@@ -154,8 +154,8 @@ export default function FavouritesScreen() {
                     alignItems: 'center',
                     gap: 6,
                   }}>
-                  <Ionicons name="download-outline" size={14} color="#FFFFFF" />
-                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: '#FFFFFF' }}>
+                  <Ionicons name="download-outline" size={14} color={colors.onPrimary} />
+                  <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.onPrimary }}>
                     {saving ? 'Saving...' : selectMode && selectedIds.length > 0 ? `Save (${selectedIds.length})` : 'Save All'}
                   </Text>
                 </Pressable>
@@ -180,7 +180,7 @@ export default function FavouritesScreen() {
               <Pressable
                 onPress={() => router.push('/(app)/(tabs)')}
                 style={[styles.cta, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.ctaText, { fontFamily: fonts.bodyMedium }]}>Browse Galleries</Text>
+                <Text style={[styles.ctaText, { fontFamily: fonts.bodyMedium, color: colors.onPrimary }]}>Browse Galleries</Text>
               </Pressable>
             </View>
           ) : (
@@ -213,7 +213,7 @@ export default function FavouritesScreen() {
                                   },
                                 })
                           }
-                          style={styles.tile}>
+                          style={[styles.tile, { backgroundColor: colors.surfaceHigh }]}>
                           <Image
                             source={{ uri: photo.url }}
                             style={styles.tileImg}
@@ -228,14 +228,14 @@ export default function FavouritesScreen() {
                                 styles.heartBtn,
                                 { backgroundColor: isSelected ? colors.primary : 'rgba(26, 22, 21, 0.48)' },
                               ]}>
-                              {isSelected ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
+                              {isSelected ? <Ionicons name="checkmark" size={16} color={colors.onPrimary} /> : null}
                             </Pressable>
                           ) : (
                             <Pressable
                               accessibilityLabel="Remove from favourites"
                               onPress={() => toggleFavourite(photo.id)}
                               style={styles.heartBtn}>
-                              <Ionicons name="heart" size={16} color="#FFFFFF" />
+                              <Ionicons name="heart" size={16} color={colors.lightboxInk} />
                             </Pressable>
                           )}
                         </Pressable>
@@ -288,7 +288,6 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#EAE5DE',
   },
   tileImg: {
     width: '100%',
@@ -338,7 +337,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaText: {
-    color: '#FFFFFF',
     fontSize: 14,
   },
   footerWrap: {

@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { canManageParticipants } from '@purusharth/shared';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -62,6 +62,7 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
   const [newTagInput, setNewTagInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [savedBanner, setSavedBanner] = useState(false);
 
   const eventPhotos = useMemo(
     () => photos.filter((p) => p.eventId === event.id && p.moderationStatus === 'approved' && Boolean(p.url)),
@@ -129,11 +130,16 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
       if (!result.ok) {
         const msg = result.error ?? 'Unable to save event settings.';
         setErrorMsg(msg);
-        Alert.alert('Save Failed', msg);
         return;
       }
-      Alert.alert('Saved', 'Event settings saved to database.');
-      router.back();
+      if (Platform.OS !== 'web') {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      setSavedBanner(true);
+      setTimeout(() => {
+        setSavedBanner(false);
+        router.back();
+      }, 650);
     } finally {
       setSaving(false);
     }
@@ -181,6 +187,14 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
             {errorMsg ? (
               <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{errorMsg}</Text>
             ) : null}
+            {savedBanner ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.successBg, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                <Text style={{ color: colors.success, fontSize: 12.5, fontFamily: fonts.bodyMedium }}>
+                  Event settings saved.
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           <View style={[styles.card, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -197,7 +211,7 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                 value={allowGuestUploads}
                 onValueChange={setAllowGuestUploads}
                 trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                thumbColor="#FFFFFF"
+                thumbColor={colors.onPrimary}
               />
             </View>
             <View style={[styles.switchRow, { marginTop: 10 }]}>
@@ -213,7 +227,7 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                 value={isPublic}
                 onValueChange={setIsPublic}
                 trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                thumbColor="#FFFFFF"
+                thumbColor={colors.onPrimary}
               />
             </View>
           </View>
@@ -300,7 +314,7 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Add</Text>
+                <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Add</Text>
               </Pressable>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
@@ -330,14 +344,14 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
             disabled={saving || deleting}
             onPress={() => void handleSave()}
             style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: saving ? 0.6 : 1 }]}>
-            <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>
+            <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
               {saving ? 'Saving…' : 'Save Changes'}
             </Text>
           </Pressable>
 
           {canDelete && (
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: '#C94A4A55' }, Shadows.card]}>
-              <Text style={[styles.label, { color: '#C94A4A', fontFamily: fonts.bodySemiBold }]}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.danger }, Shadows.card]}>
+              <Text style={[styles.label, { color: colors.danger, fontFamily: fonts.bodySemiBold }]}>
                 DANGER ZONE
               </Text>
               <Text style={[styles.rowSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
@@ -350,12 +364,12 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                   minHeight: 46,
                   borderRadius: 12,
                   borderWidth: 1,
-                  borderColor: '#C94A4A',
+                  borderColor: colors.danger,
                   alignItems: 'center',
                   justifyContent: 'center',
                   opacity: deleting ? 0.6 : 1,
                 }}>
-                <Text style={{ color: '#C94A4A', fontFamily: fonts.bodySemiBold, fontSize: 14 }}>
+                <Text style={{ color: colors.danger, fontFamily: fonts.bodySemiBold, fontSize: 14 }}>
                   {deleting ? 'Deleting…' : 'Delete Event'}
                 </Text>
               </Pressable>
@@ -421,12 +435,12 @@ function EventSettingsForm({ event }: { event: StudioEvent }) {
                   flex: 1,
                   height: 44,
                   borderRadius: 12,
-                  backgroundColor: '#C94A4A',
+                  backgroundColor: colors.danger,
                   alignItems: 'center',
                   justifyContent: 'center',
                   opacity: deleting ? 0.6 : 1,
                 }}>
-                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.onPrimary }}>
                   {deleting ? 'Deleting…' : 'Delete Event'}
                 </Text>
               </Pressable>
@@ -463,6 +477,6 @@ const styles = StyleSheet.create({
   },
   destText: { flex: 1, fontSize: 14 },
   saveBtn: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  saveBtnText: { color: '#FFFFFF', fontSize: 15 },
+  saveBtnText: { fontSize: 15 },
   footer: { paddingTop: 10 },
 });

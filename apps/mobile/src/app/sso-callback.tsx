@@ -1,15 +1,16 @@
-import { useAuth } from '@clerk/expo';
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { useSupabaseAuth } from '@/context/auth-context';
+import { useTheme } from '@/hooks/use-theme';
 
 export default function SSOCallbackScreen() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useSupabaseAuth();
+  const { colors } = useTheme();
 
   if (!isLoaded) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.canvas }]}>
         <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
@@ -23,6 +24,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.canvas,
   },
 });

@@ -1,4 +1,4 @@
-import { useUser } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -20,7 +20,7 @@ import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function FamilyFacesScreen() {
-  const { user } = useUser();
+  const { user } = useSupabaseAuth();
   const { colors, fonts } = useTheme();
   const { familyFaces, toggleFamilyAutoMatch, addFamilyFace } = useStudio();
   const [showAdd, setShowAdd] = useState(false);
@@ -50,7 +50,7 @@ export default function FamilyFacesScreen() {
             <Pressable
               onPress={() => setShowAdd((prev) => !prev)}
               style={[styles.addPill, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.addPillText, { fontFamily: fonts.bodySemiBold }]}>+ Add</Text>
+              <Text style={[styles.addPillText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>+ Add</Text>
             </Pressable>
           </View>
 
@@ -95,7 +95,7 @@ export default function FamilyFacesScreen() {
               <Pressable
                 onPress={handleAdd}
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>Add Family Face</Text>
+                <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>Add Family Face</Text>
               </Pressable>
             </View>
           )}
@@ -113,7 +113,7 @@ export default function FamilyFacesScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}>
                 <View style={styles.faceTop}>
-                  <Image source={{ uri: avatar }} style={styles.avatar} contentFit="cover" />
+                  <Image source={{ uri: avatar }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
                   <View style={styles.faceMeta}>
                     <View style={styles.nameRow}>
                       <Text numberOfLines={1} style={[styles.faceName, { fontFamily: fonts.display }, { color: colors.ink }]}>
@@ -129,7 +129,7 @@ export default function FamilyFacesScreen() {
                         <Text
                           style={[
                             styles.roleBadgeText, { fontFamily: fonts.bodySemiBold },
-                            { color: isPrimary ? '#FFFFFF' : colors.primary },
+                            { color: isPrimary ? colors.onPrimary : colors.primary },
                           ]}>
                           {face.relation}
                         </Text>
@@ -150,7 +150,7 @@ export default function FamilyFacesScreen() {
                       value={face.autoMatch}
                       onValueChange={() => toggleFamilyAutoMatch(face.id)}
                       trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                      thumbColor="#FFFFFF"
+                      thumbColor={colors.onPrimary}
                     />
                   </View>
                 )}
@@ -208,7 +208,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   addPillText: {
-    color: '#FFFFFF',
     fontSize: 13.5,
   },
   infoBanner: {
@@ -255,7 +254,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveBtnText: {
-    color: '#FFFFFF',
     fontSize: 14,
   },
   faceCard: {
@@ -273,7 +271,6 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: '#EAE5DE',
   },
   faceMeta: {
     flex: 1,

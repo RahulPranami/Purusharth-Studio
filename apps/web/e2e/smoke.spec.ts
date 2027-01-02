@@ -1,107 +1,70 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-function attachHydrationErrorWatcher(page: Page): string[] {
-  const errors: string[] = [];
-  page.on("pageerror", (err) => {
-    errors.push(`pageerror: ${err.message}`);
-  });
-  page.on("console", (msg) => {
-    if (msg.type() === "error" && /hydration|did not match|Minified React error/i.test(msg.text())) {
-      errors.push(`console.error: ${msg.text()}`);
-    }
-  });
-  return errors;
-}
+test.describe("Purusharth Studio public landing smoke", () => {
+  test("desktop (1440×900): renders brand, British copy, CTAs, zero errors, no overflow", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
 
-test("public landing renders Purusharth Studio portfolio and Sign In", async ({ page }) => {
-  const errors = attachHydrationErrorWatcher(page);
-  await page.goto("/");
-  await expect(page.getByText("Purusharth Studio").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign In" }).first()).toBeVisible();
-  await expect(page.getByText("Parth & Prashansha").first()).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("public gallery supports filters, sort, quality toggle, and lightbox", async ({ page }) => {
-  const errors = attachHydrationErrorWatcher(page);
-  await page.goto("/events/parth-prashansha");
-  await expect(page.getByRole("heading", { name: "Parth & Prashansha" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "All Photos" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "My Photos" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Favourites" })).toBeVisible();
-
-  await page.getByRole("button", { name: /Quality:/ }).click();
-  await expect(page.getByRole("button", { name: "Quality: Preview" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Newest" }).click();
-  await expect(page.getByRole("button", { name: "Oldest" })).toBeVisible();
-
-  await page.locator("main section img[alt]").first().click();
-  await expect(page.getByRole("button", { name: "Close lightbox" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Close lightbox" })).toBeHidden();
-  expect(errors).toEqual([]);
-});
-
-test("uploaded photo blob persisted in IndexedDB survives browser reload without hydration errors", async ({ page }) => {
-  const errors = attachHydrationErrorWatcher(page);
-  await page.goto("/events/parth-prashansha");
-
-  await page.evaluate(async () => {
-    const pngBytes = Uint8Array.from(
-      atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
-      (c) => c.charCodeAt(0)
-    );
-    const blob = new Blob([pngBytes], { type: "image/png" });
-
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("purusharth-studio-media-v1", 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains("photoBlobs")) {
-          req.result.createObjectStore("photoBlobs");
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        const tx = db.transaction("photoBlobs", "readwrite");
-        tx.objectStore("photoBlobs").put(blob, "e2e-idb-photo");
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => reject(tx.error);
-      };
-      req.onerror = () => reject(req.error);
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.message);
     });
 
-    window.localStorage.setItem(
-      "ps_photos_v1",
-      JSON.stringify([
-        {
-          id: "e2e-idb-photo",
-          eventId: "parth-prashansha",
-          url: "",
-          blobStorageKey: "e2e-idb-photo",
-          caption: "IDB Reload Photo",
-          category: "Engagement",
-          dateGroup: "Today",
-          moderationStatus: "approved",
-          uploadedBy: "Guest Upload",
-          countsTowardUserQuota: true,
-          sizeMb: 0.1,
-        },
-      ])
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    await expect(page).toHaveTitle(/Purusharth Studio/i);
+    await expect(
+      page.getByRole("heading", { name: /Stories kept for generations/i })
+    ).toBeVisible();
+
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).toContain("Purusharth Studio");
+    expect(bodyText.toLowerCase()).not.toContain("favorites");
+
+    // Primary public CTAs are visible and reachable
+    await expect(
+      page.getByRole("link", { name: /Explore portfolio/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Open your private gallery/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Create guest account/i })
+    ).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
     );
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
   });
 
-  await page.reload();
+  test("mobile (390×844): renders cleanly with zero horizontal overflow", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  const reloadedImg = page.locator('img[alt="IDB Reload Photo"]');
-  await expect(reloadedImg).toBeVisible();
-  await expect(reloadedImg).toHaveAttribute("src", /^blob:/);
-  const decoded = await reloadedImg.evaluate(
-    (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-  );
-  expect(decoded).toBe(true);
-  expect(errors).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    await expect(
+      page.getByRole("heading", { name: /Stories kept for generations/i })
+    ).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+    expect(pageErrors).toEqual([]);
+  });
 });

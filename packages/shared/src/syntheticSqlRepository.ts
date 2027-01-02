@@ -8,6 +8,8 @@ import {
   type ProjectedDbNotificationRow,
   type ProjectedDbPhotoRow,
   type RawDbFavouriteRow,
+  type RawDbProfileRow,
+  type RawDbStudioMemberRow,
 } from "./mappers";
 import type { StudioStorageSummary } from "./quotas";
 import type { StudioRepository } from "./repository";
@@ -19,6 +21,9 @@ export interface SyntheticSqlState {
   photos: ProjectedDbPhotoRow[];
   favourites: RawDbFavouriteRow[];
   notifications: ProjectedDbNotificationRow[];
+  profiles?: RawDbProfileRow[];
+  studioMembers?: RawDbStudioMemberRow[];
+  /** `auth.users` UUID string matching `profiles.id`. */
   currentUserId: string;
 }
 

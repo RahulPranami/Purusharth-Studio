@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BottomSheet } from '@expo/ui';
 import { canManageParticipants, type Role } from '@purusharth/shared';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -47,6 +46,7 @@ export default function ParticipantsScreen() {
   const [formError, setFormError] = useState('');
   const [savingAdd, setSavingAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
 
   const editing = participants.find((p) => p.id === editingId) ?? null;
 
@@ -59,7 +59,8 @@ export default function ParticipantsScreen() {
     setFormError('');
     setSavingAdd(true);
     try {
-      const res = await addParticipant(event.id, name, email, newRole);
+      const inviteeName = name.trim();
+      const res = await addParticipant(event.id, inviteeName, email, newRole);
       if (!res.ok) {
         setFormError(res.error ?? 'Could not send invitation.');
         return;
@@ -67,7 +68,11 @@ export default function ParticipantsScreen() {
       setName('');
       setEmail('');
       setAddOpen(false);
-      Alert.alert('Invitation Saved', `${name.trim()} (${email.trim()}) has been invited as ${newRole}.`);
+      if (Platform.OS !== 'web') {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      setStatusMessage(`Invited ${inviteeName} as ${newRole}.`);
+      setTimeout(() => setStatusMessage(''), 3200);
     } finally {
       setSavingAdd(false);
     }
@@ -93,10 +98,23 @@ export default function ParticipantsScreen() {
               <Pressable
                 onPress={() => setAddOpen(true)}
                 style={[styles.addBtn, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.addBtnText, { fontFamily: fonts.bodySemiBold }]}>+ Add</Text>
+                <Text style={[styles.addBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>+ Add</Text>
               </Pressable>
             ) : null}
           </View>
+
+          {statusMessage ? (
+            <View
+              style={[
+                styles.statusBanner,
+                { backgroundColor: colors.successBg, borderColor: colors.success },
+              ]}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.success, flex: 1 }}>
+                {statusMessage}
+              </Text>
+            </View>
+          ) : null}
 
           {list.length === 0 ? (
             <View
@@ -122,7 +140,7 @@ export default function ParticipantsScreen() {
                 }}
                 style={[styles.row, Shadows.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 {person.avatarUrl ? (
-                  <Image source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
+                  <Image source={{ uri: person.avatarUrl }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
                 ) : (
                   <View style={[styles.avatar, { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }]}>
                     <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.primary, fontSize: 15 }}>
@@ -175,124 +193,124 @@ export default function ParticipantsScreen() {
         </View>
       </ScrollView>
 
-      {/* Role Management Sheet */}
-      <Modal visible={Boolean(editing)} transparent animationType="slide" onRequestClose={() => setEditingId(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-            <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: colors.ink, fontFamily: fonts.display }]}>
-                Manage Role
-              </Text>
-              <Pressable onPress={() => setEditingId(null)}>
-                <Ionicons name="close" size={22} color={colors.ink} />
-              </Pressable>
-            </View>
-            {editing && (
-              <>
-                <Text style={[styles.sheetSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
-                  {editing.name} · Changes record in Audit Log
-                </Text>
-                {assignableRoles.map((r) => {
-                  const active = normalizeToFourRole(editing.role) === r;
-                  return (
-                    <Pressable
-                      key={r}
-                      onPress={() => {
-                        void changeParticipantRole(editing.id, r);
-                        setEditingId(null);
-                      }}
-                      style={[
-                        styles.roleOption,
-                        {
-                          backgroundColor: active ? colors.primarySoft : colors.canvas,
-                          borderColor: active ? colors.primary : colors.border,
-                        },
-                      ]}>
-                      <Text style={[styles.roleOptionText, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
-                        {r}
-                      </Text>
-                      {active && <Ionicons name="checkmark-circle" size={19} color={colors.primary} />}
-                    </Pressable>
-                  );
-                })}
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
-
-      {/* Add Guest Modal */}
-      <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
-        <KeyboardAvoidingView
-          behavior="padding"
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
-          style={styles.modalBackdrop}>
-          <ScrollView
-            bounces={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', alignItems: 'center' }}
-            style={{ width: '100%' }}>
-          <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-            <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: colors.ink, fontFamily: fonts.display }]}>
-                Add Guest
-              </Text>
-              <Pressable onPress={() => setAddOpen(false)}>
-                <Ionicons name="close" size={22} color={colors.ink} />
-              </Pressable>
-            </View>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Full name"
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body }]}
-            />
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="guest@example.com"
-              placeholderTextColor={colors.inkMuted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={[styles.input, { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body }]}
-            />
-            <View style={styles.pickRow}>
-              {assignableRoles.map((r) => (
-                <Pressable
-                  key={r}
-                  onPress={() => setNewRole(r)}
-                  style={[
-                    styles.pickChip,
-                    { backgroundColor: newRole === r ? colors.primary : colors.surfaceLow },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.pickText,
-                      { color: newRole === r ? '#FFFFFF' : colors.ink, fontFamily: fonts.bodyMedium },
-                    ]}>
-                    {r}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            {formError ? (
-              <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>
-                {formError}
-              </Text>
-            ) : null}
-            <Pressable
-              disabled={savingAdd}
-              onPress={() => void handleAdd()}
-              style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: savingAdd ? 0.6 : 1 }]}>
-              <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold }]}>
-                {savingAdd ? 'Sending Invite…' : 'Send Invite'}
-              </Text>
+      {/* Role Management Native BottomSheet (@expo/ui) */}
+      <BottomSheet
+        isPresented={Boolean(editing)}
+        onDismiss={() => setEditingId(null)}
+        containerColor={colors.surface}
+        contentPadding={{ top: 12, bottom: 28, left: 22, right: 22 }}>
+        <View style={styles.sheetContent}>
+          <View style={styles.sheetHeader}>
+            <Text style={[styles.sheetTitle, { color: colors.ink, fontFamily: fonts.display }]}>
+              Manage Role
+            </Text>
+            <Pressable accessibilityLabel="Close" onPress={() => setEditingId(null)}>
+              <Ionicons name="close" size={22} color={colors.ink} />
             </Pressable>
           </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
+          {editing && (
+            <>
+              <Text style={[styles.sheetSub, { color: colors.inkSecondary, fontFamily: fonts.body }]}>
+                {editing.name} · Changes record in Audit Log
+              </Text>
+              {assignableRoles.map((r) => {
+                const active = normalizeToFourRole(editing.role) === r;
+                return (
+                  <Pressable
+                    key={r}
+                    onPress={() => {
+                      void changeParticipantRole(editing.id, r);
+                      if (Platform.OS !== 'web') {
+                        void Haptics.selectionAsync();
+                      }
+                      setEditingId(null);
+                      setStatusMessage(`Updated ${editing.name} to ${r}.`);
+                      setTimeout(() => setStatusMessage(''), 2800);
+                    }}
+                    style={[
+                      styles.roleOption,
+                      {
+                        backgroundColor: active ? colors.primarySoft : colors.canvas,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}>
+                    <Text style={[styles.roleOptionText, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
+                      {r}
+                    </Text>
+                    {active && <Ionicons name="checkmark-circle" size={19} color={colors.primary} />}
+                  </Pressable>
+                );
+              })}
+            </>
+          )}
+        </View>
+      </BottomSheet>
+
+      {/* Add Guest Native BottomSheet (@expo/ui) */}
+      <BottomSheet
+        isPresented={addOpen}
+        onDismiss={() => setAddOpen(false)}
+        containerColor={colors.surface}
+        contentPadding={{ top: 12, bottom: 28, left: 22, right: 22 }}>
+        <View style={styles.sheetContent}>
+          <View style={styles.sheetHeader}>
+            <Text style={[styles.sheetTitle, { color: colors.ink, fontFamily: fonts.display }]}>
+              Add Guest
+            </Text>
+            <Pressable accessibilityLabel="Close" onPress={() => setAddOpen(false)}>
+              <Ionicons name="close" size={22} color={colors.ink} />
+            </Pressable>
+          </View>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Full name"
+            placeholderTextColor={colors.placeholder}
+            style={[styles.input, { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body }]}
+          />
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="guest@example.com"
+            placeholderTextColor={colors.placeholder}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            style={[styles.input, { color: colors.ink, borderColor: colors.borderStrong, backgroundColor: colors.canvas, fontFamily: fonts.body }]}
+          />
+          <View style={styles.pickRow}>
+            {assignableRoles.map((r) => (
+              <Pressable
+                key={r}
+                onPress={() => setNewRole(r)}
+                style={[
+                  styles.pickChip,
+                  { backgroundColor: newRole === r ? colors.primary : colors.surfaceLow },
+                ]}>
+                <Text
+                  style={[
+                    styles.pickText,
+                    { color: newRole === r ? colors.onPrimary : colors.ink, fontFamily: fonts.bodyMedium },
+                  ]}>
+                  {r}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {formError ? (
+            <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>
+              {formError}
+            </Text>
+          ) : null}
+          <Pressable
+            disabled={savingAdd}
+            onPress={() => void handleAdd()}
+            style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: savingAdd ? 0.6 : 1 }]}>
+            <Text style={[styles.saveBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
+              {savingAdd ? 'Sending Invite…' : 'Send Invite'}
+            </Text>
+          </Pressable>
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -306,17 +324,25 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, letterSpacing: -0.3 },
   sub: { fontSize: 12 },
   addBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  addBtnText: { color: '#FFFFFF', fontSize: 13 },
+  addBtnText: { fontSize: 13 },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   list: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#EAE5DE' },
+  avatar: { width: 46, height: 46, borderRadius: 23 },
   name: { fontSize: 15 },
   email: { fontSize: 12.5 },
   roleBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   roleText: { fontSize: 11 },
   footer: { paddingTop: 12 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(26, 22, 21, 0.5)', justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxWidth: MaxContentWidth, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 },
+  sheetContent: { width: '100%', gap: 12 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { fontSize: 24 },
   sheetSub: { fontSize: 13 },
@@ -330,9 +356,9 @@ const styles = StyleSheet.create({
   },
   roleOptionText: { fontSize: 15 },
   input: { height: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 14.5 },
-  pickRow: { flexDirection: 'row', gap: 8 },
+  pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pickChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
   pickText: { fontSize: 12.5 },
   saveBtn: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  saveBtnText: { color: '#FFFFFF', fontSize: 15 },
+  saveBtnText: { fontSize: 15 },
 });

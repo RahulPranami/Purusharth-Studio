@@ -88,8 +88,8 @@ export default function InviteGuestsQRScreen() {
                 { backgroundColor: colors.primary },
                 pressed && styles.pressed,
               ]}>
-              <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
-              <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+              <Ionicons name="share-social-outline" size={18} color={colors.onPrimary} />
+              <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                 Share Invite
               </Text>
             </Pressable>
@@ -330,7 +330,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryBtnText: {
-    color: '#FFFFFF',
     fontSize: 14.5,
   },
   outlineBtn: {
@@ -456,7 +455,7 @@ const styles = StyleSheet.create({
   presentShareBtn: {
     minHeight: 50,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tokenColors.lightboxInk,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

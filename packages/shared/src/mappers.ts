@@ -1,9 +1,13 @@
 import { summarizeStudioStorage, type StudioStorageSummary } from "./quotas";
 import type {
+  DbEventRole,
+  DbRole,
+  DbStudioRole,
   EventStatus,
   ModerationStatus,
   QualityFlag,
   Role,
+  StorageProvider,
   StudioEvent,
   StudioNotification,
   StudioPhoto,
@@ -12,11 +16,58 @@ import type {
 } from "./types";
 
 // ---------------------------------------------------------------------------
-// 1. Raw SQL Row Contracts (Selected Columns from 20261228000001_initial_schema)
+// 1. Raw SQL Row Contracts (Unified v1 Postgres 17 + Supabase Auth Schema)
 // ---------------------------------------------------------------------------
 // Note: Each RawDb*Row interface describes the selected SQL columns required by
-// the application data contract and omits unselected table columns (e.g.
-// photos.updated_at or studio_policies.id/updated_by/updated_at).
+// the application data contract. All user IDs are `auth.users` UUID strings.
+
+/** Selected columns from `public.profiles`. */
+export interface RawDbProfileRow {
+  id: string; // uuid -> auth.users(id)
+  full_name: string;
+  email: string | null;
+  phone: string | null; // E.164 when present
+  avatar_url: string | null;
+  font_theme: "modern-studio" | "quiet-luxury" | "romantic-warm" | "classic-heritage";
+  storage_quota_bytes: number | null;
+  status: "active" | "suspended" | "deactivated";
+  last_active_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Selected columns from `public.studio_members`. */
+export interface RawDbStudioMemberRow {
+  user_id: string; // uuid -> profiles(id)
+  role: DbStudioRole;
+  auto_approve: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Selected columns from `public.event_members`. */
+export interface RawDbEventMemberRow {
+  id: string;
+  event_id: string;
+  user_id: string; // uuid -> profiles(id)
+  role: DbEventRole;
+  muted: boolean;
+  joined_at: string;
+}
+
+/** Selected columns from `public.memory_telemetry`. */
+export interface RawDbMemoryTelemetryRow {
+  id: string;
+  worker_id: string;
+  job_id: string | null;
+  stage: string;
+  rss_mb: number;
+  peak_rss_mb: number;
+  duration_ms: number | null;
+  oom_risk: boolean;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
 
 /** Selected columns from `public.events` (plus planned additive `is_public` / `cover_url`). */
 export interface RawDbEventRow {
@@ -50,6 +101,7 @@ export interface RawDbPhotoRow {
   file_size_bytes: number;
   width: number | null;
   height: number | null;
+  storage_provider?: StorageProvider;
   storage_key_pending: string | null;
   storage_key_thumb: string | null;
   nas_relative_path: string | null;
@@ -181,27 +233,45 @@ export function formatCaptionFromFilename(filename: string): string {
 }
 
 /**
- * Normalizes legacy or target SQL role strings to the locked 4-role model.
- * Security enforcement remains out of scope for client mappers (server/RLS only).
+ * Normalizes unified v1 Postgres role slugs (`studio_admin`, `studio_staff`,
+ * `event_admin`, `event_guest`) and app `Role` labels to the locked 4-role model.
+ * Security enforcement remains server/RLS only.
  */
 export function mapDbRoleToDomainRole(rawRole: string | null | undefined): Role {
   switch (rawRole) {
     case "Studio Admin":
+    case "studio_admin":
     case "owner_admin":
     case "owner":
       return "Studio Admin";
     case "Studio Staff":
+    case "studio_staff":
     case "staff":
       return "Studio Staff";
     case "Admin":
+    case "event_admin":
     case "admin":
       return "Admin";
     case "Guest":
+    case "event_guest":
     case "guest":
-    case "full":
-    case "client":
     default:
       return "Guest";
+  }
+}
+
+/** Maps a domain `Role` label to its canonical Postgres enum slug. */
+export function mapDomainRoleToDbRole(role: Role): DbRole {
+  switch (role) {
+    case "Studio Admin":
+      return "studio_admin";
+    case "Studio Staff":
+      return "studio_staff";
+    case "Admin":
+      return "event_admin";
+    case "Guest":
+    default:
+      return "event_guest";
   }
 }
 
@@ -274,6 +344,7 @@ export function mapDbPhotoToStudioPhoto(
     sizeBytes: row.file_size_bytes,
     qualityFlag: row.quality_flag ?? undefined,
     originalLocation: row.original_location,
+    storageProvider: row.storage_provider,
   };
 }
 

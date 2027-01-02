@@ -5,12 +5,14 @@ import {
   rejectPhotoSchema,
   summarizePhotosStorageWithFallback,
 } from '@purusharth/shared';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -58,6 +60,14 @@ export default function StudioConsoleScreen() {
   } = useStudio();
 
   const [tab, setTab] = useState<ConsoleTab>('overview');
+  const [statusNotice, setStatusNotice] = useState('');
+  const notifyStatus = (msg: string) => {
+    if (Platform.OS !== 'web') {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    setStatusNotice(msg);
+    setTimeout(() => setStatusNotice(''), 3000);
+  };
   const [modFilter, setModFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [rejectTargetIds, setRejectTargetIds] = useState<string[] | null>(null);
@@ -169,7 +179,7 @@ export default function StudioConsoleScreen() {
           <Pressable
             onPress={() => router.back()}
             style={[styles.primaryBtn, { backgroundColor: colors.primary, paddingHorizontal: 24 }]}>
-            <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>Go Back</Text>
+            <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>Go Back</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -293,6 +303,15 @@ export default function StudioConsoleScreen() {
                 ))}
               </View>
 
+              {statusNotice ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.successBg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 }}>
+                  <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                  <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.success, flex: 1 }}>
+                    {statusNotice}
+                  </Text>
+                </View>
+              ) : null}
+
               {modFilter === 'pending' && pendingPhotos.length > 0 && (
                 <View style={{ gap: 8 }}>
                   {selectedIds.length > 0 ? (
@@ -301,10 +320,10 @@ export default function StudioConsoleScreen() {
                         onPress={() => {
                           batchApprovePhotos(selectedIds);
                           setSelectedIds([]);
-                          Alert.alert('Approved', 'Selected uploads are now live.');
+                          notifyStatus('Selected uploads are now live.');
                         }}
                         style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.success }]}>
-                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                           Approve ({selectedIds.length})
                         </Text>
                       </Pressable>
@@ -315,7 +334,7 @@ export default function StudioConsoleScreen() {
                           setRejectTargetIds(selectedIds);
                         }}
                         style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.danger }]}>
-                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                        <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                           Reject ({selectedIds.length})
                         </Text>
                       </Pressable>
@@ -325,11 +344,11 @@ export default function StudioConsoleScreen() {
                     onPress={() => {
                       batchApprovePhotos(pendingPhotos.map((p) => p.id));
                       setSelectedIds([]);
-                      Alert.alert('Approved', 'All quarantined uploads are now live in their galleries.');
+                      notifyStatus('All quarantined uploads are now live in their galleries.');
                     }}
                     style={[styles.primaryBtn, { backgroundColor: colors.primary }]}>
-                    <Ionicons name="checkmark-done-outline" size={18} color="#FFFFFF" />
-                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                    <Ionicons name="checkmark-done-outline" size={18} color={colors.onPrimary} />
+                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                       Approve All ({pendingPhotos.length})
                     </Text>
                   </Pressable>
@@ -377,7 +396,7 @@ export default function StudioConsoleScreen() {
                         Shadows.card,
                         { backgroundColor: colors.surface, borderColor: isSelected ? colors.primary : colors.border },
                       ]}>
-                      <Image source={{ uri: photo.url }} style={styles.approvalImg} contentFit="cover" />
+                      <Image source={{ uri: photo.url }} style={[styles.approvalImg, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
                       <View style={styles.approvalBody}>
                         <Text style={[styles.approvalTitle, { color: colors.ink, fontFamily: fonts.bodySemiBold }]}>
                           {photo.caption}
@@ -494,7 +513,7 @@ export default function StudioConsoleScreen() {
                 <Pressable
                   onPress={handleConfirmReject}
                   style={[styles.primaryBtn, { backgroundColor: colors.danger }]}>
-                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>Confirm Reject</Text>
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>Confirm Reject</Text>
                 </Pressable>
               </View>
             </View>
@@ -514,7 +533,7 @@ export default function StudioConsoleScreen() {
                     setShowCreateEvent((v) => !v);
                   }}
                   style={[styles.primaryBtn, { backgroundColor: colors.primary, paddingVertical: 8, paddingHorizontal: 14 }]}>
-                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                     {showCreateEvent ? 'Close Form' : 'Create Event'}
                   </Text>
                 </Pressable>
@@ -602,7 +621,7 @@ export default function StudioConsoleScreen() {
                     disabled={creatingEvent}
                     onPress={() => void handleCreateEvent()}
                     style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: creatingEvent ? 0.6 : 1 }]}>
-                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                    <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                       {creatingEvent ? 'Creating…' : 'Save Event'}
                     </Text>
                   </Pressable>
@@ -685,7 +704,7 @@ export default function StudioConsoleScreen() {
                     value={autoApproveStaff}
                     onValueChange={setAutoApproveStaff}
                     trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                    thumbColor="#FFFFFF"
+                    thumbColor={colors.onPrimary}
                   />
                 </View>
 
@@ -704,7 +723,7 @@ export default function StudioConsoleScreen() {
                     value={wifiOnlyUploads}
                     onValueChange={setWifiOnlyUploads}
                     trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                    thumbColor="#FFFFFF"
+                    thumbColor={colors.onPrimary}
                   />
                 </View>
               </View>
@@ -721,7 +740,7 @@ export default function StudioConsoleScreen() {
                 <Pressable
                   onPress={simulateQueueTick}
                   style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.primary }]}>
-                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold }]}>
+                  <Text style={[styles.primaryBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                     Sync Step
                   </Text>
                 </Pressable>
@@ -773,7 +792,7 @@ export default function StudioConsoleScreen() {
                     value={enforceUploadLimits}
                     onValueChange={setEnforceUploadLimits}
                     trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                    thumbColor="#FFFFFF"
+                    thumbColor={colors.onPrimary}
                   />
                 </View>
               </View>
@@ -864,7 +883,7 @@ export default function StudioConsoleScreen() {
                               style={[
                                 styles.qChipText,
                                 {
-                                  color: u.quotaMb === q.mb ? '#FFFFFF' : colors.ink,
+                                  color: u.quotaMb === q.mb ? colors.onPrimary : colors.ink,
                                   fontFamily: fonts.bodyMedium,
                                 },
                               ]}>
@@ -950,12 +969,12 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14.5 },
   rowSub: { fontSize: 12, lineHeight: 17 },
   primaryBtn: { minHeight: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14 },
+  primaryBtnText: { fontSize: 14 },
   outlineBtn: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   outlineBtnText: { fontSize: 13.5 },
   queueControls: { flexDirection: 'row', gap: 10 },
   approvalCard: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  approvalImg: { width: 92, height: 102, backgroundColor: '#EAE5DE' },
+  approvalImg: { width: 92, height: 102 },
   approvalBody: { flex: 1, padding: 12, gap: 5 },
   approvalTitle: { fontSize: 14.5 },
   approvalMeta: { fontSize: 12 },

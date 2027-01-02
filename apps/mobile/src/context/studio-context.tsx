@@ -1,4 +1,4 @@
-import { useAuth, useUser } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
@@ -38,7 +38,7 @@ import {
 import { resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 import { registerForPushNotificationsAsync, sendLocalNotification } from '@/lib/notifications';
 import {
-  createClerkSupabaseClient,
+  createSupabaseDataClient,
   isSupabaseConfigured,
   mobileSupabaseData,
 } from '@/lib/supabase';
@@ -238,8 +238,7 @@ type EventParticipantWithEvent = EventParticipant;
 const StudioContext = createContext<StudioContextValue | null>(null);
 
 export function StudioProvider({ children }: { children: React.ReactNode }) {
-  const { getToken, userId, isSignedIn } = useAuth();
-  const { user } = useUser();
+  const { getToken, userId, isSignedIn, user } = useSupabaseAuth();
 
   const [events, setEvents] = useState<StudioEvent[]>([]);
   const [photos, setPhotos] = useState<EventPhoto[]>([]);
@@ -277,7 +276,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setDataLoading(true);
     setDataError(null);
     try {
-      const client = createClerkSupabaseClient(getToken);
+      const client = createSupabaseDataClient(getToken);
       if (isSignedIn && userId) {
         const fullName = user?.fullName || user?.firstName || 'Purusharth Guest';
         const email = user?.primaryEmailAddress?.emailAddress ?? null;
@@ -390,7 +389,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured() || !isSignedIn || !userId) return;
 
     let cancelled = false;
-    const client = createClerkSupabaseClient(getToken);
+    const client = createSupabaseDataClient(getToken);
     let activeChannel: ReturnType<typeof client.channel> | null = null;
 
     (async () => {
@@ -483,7 +482,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setFavouriteIds((prev) =>
         wasFav ? prev.filter((id) => id !== photoId) : [...prev, photoId]
       );
-      const client = createClerkSupabaseClient(getToken);
+      const client = createSupabaseDataClient(getToken);
       void mobileSupabaseData.toggleFavouriteRecord(client, userId, photoId, wasFav).catch((err) => {
         setFavouriteIds((prev) => wasFav
           ? Array.from(new Set([...prev, photoId]))
@@ -499,7 +498,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
       const newIds = Array.from(new Set(photoIds)).filter((id) => !favouriteIds.includes(id));
       setFavouriteIds((prev) => Array.from(new Set([...prev, ...newIds])));
-      const client = createClerkSupabaseClient(getToken);
+      const client = createSupabaseDataClient(getToken);
       for (const id of newIds) {
         void mobileSupabaseData.toggleFavouriteRecord(client, userId, id, false).catch((err) => {
           setFavouriteIds((prev) => prev.filter((item) => item !== id));
@@ -522,7 +521,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const ids = notifications.filter((n) => n.unread).map((n) => n.id);
       setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.markNotificationsRead(client, userId, ids).catch((err) => {
           setNotifications((prev) => prev.map((n) => ids.includes(n.id) ? { ...n, unread: true } : n));
           setDataError(err instanceof Error ? err.message : 'Unable to update notifications.');
@@ -534,7 +533,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!notifications.some((n) => n.id === id && n.unread)) return;
       setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, unread: false } : n));
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.markNotificationsRead(client, userId, [id]).catch((err) => {
           setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, unread: true } : n));
           setDataError(err instanceof Error ? err.message : 'Unable to update notification.');
@@ -574,7 +573,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.createFamilyFaceRecord(client, {
           ownerUserId: userId,
           label: trimmed,
@@ -661,7 +660,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: 'Sign in required to create an event.' };
         }
         try {
-          const client = createClerkSupabaseClient(getToken);
+          const client = createSupabaseDataClient(getToken);
           await mobileSupabaseData.createEventRecord(client, {
             id,
             slug,
@@ -715,7 +714,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!parsed.success) return null;
       const normalized = parsed.data;
       if (!isSupabaseConfigured() || !userId) throw new Error('Sign in to join an event.');
-      const client = createClerkSupabaseClient(getToken);
+      const client = createSupabaseDataClient(getToken);
       const foundId = await mobileSupabaseData.joinEventByCodeRecord(client, normalized, userId);
       if (!foundId) return null;
       const data = await mobileSupabaseData.loadBootstrap(client, userId);
@@ -741,7 +740,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       )) return { ok: false, error: 'Enter a valid event date in YYYY-MM-DD format.' };
 
       try {
-          const client = createClerkSupabaseClient(getToken);
+          const client = createSupabaseDataClient(getToken);
           await mobileSupabaseData.updateEventRecord(client, id, {
             title: patch.title,
             eventDate: isoDate,
@@ -786,7 +785,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Sign in to delete this event.' };
       }
       try {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         await mobileSupabaseData.deleteEventRecord(client, id);
       } catch (err) {
         return {
@@ -811,7 +810,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const dbRole = normalizedRole === 'Admin' ? 'admin' : 'guest';
       if (isSupabaseConfigured() && userId) {
         try {
-          const client = createClerkSupabaseClient(getToken);
+          const client = createSupabaseDataClient(getToken);
           await mobileSupabaseData.inviteParticipantRecord(client, {
             eventId,
             name,
@@ -864,7 +863,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       );
       if (isSupabaseConfigured() && userId && !participantId.startsWith('inv-')) {
         try {
-          const client = createClerkSupabaseClient(getToken);
+          const client = createSupabaseDataClient(getToken);
           await mobileSupabaseData.updateParticipantRoleRecord(client, participantId, dbRole);
         } catch (err) {
           setDataError(err instanceof Error ? err.message : 'Unable to update role.');
@@ -968,7 +967,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!isSupabaseConfigured() || !userId || !options?.storageKeyPending) {
         throw new Error('Sign in and upload a real photo before saving the submission.');
       }
-      const client = createClerkSupabaseClient(getToken);
+      const client = createSupabaseDataClient(getToken);
       await mobileSupabaseData.createPhotoRecord(client, {
             id,
             eventId,
@@ -1052,7 +1051,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           const title = `Uploaded ${completed} photo${completed === 1 ? '' : 's'} to ${eventTitle}`;
           void sendLocalNotification('Upload Complete', title);
           if (isSupabaseConfigured() && userId) {
-            const client = createClerkSupabaseClient(getToken);
+            const client = createSupabaseDataClient(getToken);
             void mobileSupabaseData.createNotificationRecord(client, {
               userId,
               eventId,
@@ -1095,7 +1094,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         })
       );
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.approvePhotoRecord(client, photoId, userId, nowIso);
       }
       if (target) {
@@ -1167,7 +1166,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         })
       );
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.rejectPhotoRecord(client, photoId, userId, reason, purgeAfter, nowIso);
       }
       if (target) {
@@ -1259,7 +1258,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
       setFavouriteIds((prev) => prev.filter((id) => id !== photoId));
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.deletePhotoRecord(client, photoId).catch(() => {});
       }
       if (target) {
@@ -1278,7 +1277,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setPhotos((prev) => prev.filter((p) => !idSet.has(p.id)));
       setFavouriteIds((prev) => prev.filter((id) => !idSet.has(id)));
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         await mobileSupabaseData.bulkDeletePhotosRecord(client, photoIds);
       }
       appendLog({
@@ -1309,7 +1308,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setNotificationPrefsState(next);
       void writePref(NOTIFICATION_PREFS_KEY, JSON.stringify(next));
       if (isSupabaseConfigured() && userId) {
-        const client = createClerkSupabaseClient(getToken);
+        const client = createSupabaseDataClient(getToken);
         void mobileSupabaseData.saveNotificationPrefsRecord(client, userId, next).catch(() => {});
       }
     };

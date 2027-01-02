@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -18,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { LiquidGlassSurface } from '@/components/liquid-glass';
-import { colors as tokenColors } from '@/constants/theme';
+import { colors as tokenColors, darkColors } from '@/constants/theme';
 import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
 import { savePhotosToDevice } from '@/lib/bulk-save';
@@ -124,8 +125,8 @@ export default function PhotoLightboxScreen() {
       if (scale.get() > 1.2) {
         scale.set(withSpring(1, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
         savedScale.set(1);
-        translateX.set(withSpring(0, { duration: 260, dampingRatio: 0.9 }));
-        translateY.set(withSpring(0, { duration: 260, dampingRatio: 0.9 }));
+        translateX.set(withSpring(0, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
+        translateY.set(withSpring(0, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
       } else {
         scale.set(withSpring(2.1, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
         savedScale.set(2.1);
@@ -147,8 +148,8 @@ export default function PhotoLightboxScreen() {
     })
     .onEnd((e) => {
       if (scale.get() > 1.05) {
-        translateX.set(withSpring(0, { duration: 260, dampingRatio: 0.9 }));
-        translateY.set(withSpring(0, { duration: 260, dampingRatio: 0.9 }));
+        translateX.set(withSpring(0, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
+        translateY.set(withSpring(0, { duration: 260, dampingRatio: 0.9, reduceMotion: ReduceMotion.System }));
         return;
       }
 
@@ -160,18 +161,22 @@ export default function PhotoLightboxScreen() {
 
       // Horizontal swipe changes photo
       if (e.translationX < -70 || e.velocityX < -600) {
-        translateX.set(withTiming(0, { duration: 180 }));
+        translateX.set(withTiming(0, { duration: 180, reduceMotion: ReduceMotion.System }));
         scheduleOnRN(goNext);
         return;
       }
       if (e.translationX > 70 || e.velocityX > 600) {
-        translateX.set(withTiming(0, { duration: 180 }));
+        translateX.set(withTiming(0, { duration: 180, reduceMotion: ReduceMotion.System }));
         scheduleOnRN(goPrev);
         return;
       }
 
-      translateX.set(withSpring(0, { duration: 280, dampingRatio: 0.85, velocity: e.velocityX }));
-      translateY.set(withSpring(0, { duration: 280, dampingRatio: 0.85, velocity: e.velocityY }));
+      translateX.set(
+        withSpring(0, { duration: 280, dampingRatio: 0.85, velocity: e.velocityX, reduceMotion: ReduceMotion.System })
+      );
+      translateY.set(
+        withSpring(0, { duration: 280, dampingRatio: 0.85, velocity: e.velocityY, reduceMotion: ReduceMotion.System })
+      );
     });
 
   const composed = Gesture.Simultaneous(pinchGesture, Gesture.Exclusive(doubleTapGesture, panGesture));
@@ -326,7 +331,7 @@ export default function PhotoLightboxScreen() {
                       borderRadius: 8,
                       overflow: 'hidden',
                       borderWidth: isActive ? 2 : 1,
-                      borderColor: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
+                      borderColor: isActive ? tokenColors.lightboxInk : 'rgba(255,255,255,0.22)',
                       opacity: isActive ? 1 : 0.65,
                     }}>
                     <Image source={{ uri: item.thumbUrl || item.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
@@ -357,33 +362,43 @@ export default function PhotoLightboxScreen() {
               </Text>
             </Pressable>
 
-            <Pressable onPress={() => toggleFavourite(photo.id)} style={styles.actionItem}>
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== 'web') void Haptics.selectionAsync();
+                toggleFavourite(photo.id);
+              }}
+              style={styles.actionItem}>
               <Ionicons
                 name={isFav ? 'heart' : 'heart-outline'}
                 size={20}
-                color={isFav ? '#F2A69D' : tokenColors.lightboxInk}
+                color={isFav ? tokenColors.onDarkAccent : tokenColors.lightboxInk}
               />
               <Text
                 style={[
                   styles.actionLabel,
                   { fontFamily: fonts.bodyMedium },
-                  isFav && { color: '#F2A69D' },
+                  isFav && { color: tokenColors.onDarkAccent },
                 ]}>
                 Favourite
               </Text>
             </Pressable>
 
-            <Pressable onPress={() => toggleAlbumPick(photo.id)} style={styles.actionItem}>
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== 'web') void Haptics.selectionAsync();
+                toggleAlbumPick(photo.id);
+              }}
+              style={styles.actionItem}>
               <Ionicons
                 name={isAlbumPick ? 'albums' : 'albums-outline'}
                 size={20}
-                color={isAlbumPick ? '#F2A69D' : tokenColors.lightboxInk}
+                color={isAlbumPick ? tokenColors.onDarkAccent : tokenColors.lightboxInk}
               />
               <Text
                 style={[
                   styles.actionLabel,
                   { fontFamily: fonts.bodyMedium },
-                  isAlbumPick && { color: '#F2A69D' },
+                  isAlbumPick && { color: tokenColors.onDarkAccent },
                 ]}>
                 Album Pick
               </Text>
@@ -396,11 +411,11 @@ export default function PhotoLightboxScreen() {
 
             {(event.accessLabel === 'Admin' || event.accessLabel === 'Studio Admin') && (
               <Pressable onPress={onDelete} style={styles.actionItem}>
-                <Ionicons name="trash-outline" size={20} color="#F2A69D" />
+                <Ionicons name="trash-outline" size={20} color={tokenColors.onDarkAccent} />
                 <Text
                   style={[
                     styles.actionLabel,
-                    { fontFamily: fonts.bodyMedium, color: '#F2A69D' },
+                    { fontFamily: fonts.bodyMedium, color: tokenColors.onDarkAccent },
                   ]}>
                   Delete
                 </Text>
@@ -422,21 +437,21 @@ export default function PhotoLightboxScreen() {
           <Pressable
             onPress={(e) => e.stopPropagation()}
             style={{
-              backgroundColor: '#241F1E',
+              backgroundColor: tokenColors.lightboxSurface,
               borderTopLeftRadius: 26,
               borderTopRightRadius: 26,
               padding: 22,
               paddingBottom: 32,
               gap: 14,
               borderTopWidth: 1,
-              borderColor: 'rgba(255,255,255,0.12)',
+              borderColor: tokenColors.lightboxBorder,
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ gap: 2, flex: 1 }}>
-                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: '#F8F6F1' }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: tokenColors.lightboxInk }}>
                   Photo Details
                 </Text>
-                <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: '#B6988F' }} numberOfLines={1}>
+                <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: tokenColors.dustyClay }} numberOfLines={1}>
                   {photo.caption}
                 </Text>
               </View>
@@ -450,7 +465,7 @@ export default function PhotoLightboxScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Ionicons name="close" size={18} color="#F8F6F1" />
+                <Ionicons name="close" size={18} color={tokenColors.lightboxInk} />
               </Pressable>
             </View>
 
@@ -490,14 +505,14 @@ export default function PhotoLightboxScreen() {
                   alignItems: 'center',
                   gap: 12,
                 }}>
-                <Text style={{ fontFamily: fonts.body, fontSize: 13, color: '#9E948E' }}>
+                <Text style={{ fontFamily: fonts.body, fontSize: 13, color: tokenColors.lightboxInkMuted }}>
                   {row.label}
                 </Text>
                 <Text
                   style={{
                     fontFamily: fonts.bodyMedium,
                     fontSize: 13.5,
-                    color: '#F8F6F1',
+                    color: tokenColors.lightboxInk,
                     textAlign: 'right',
                     flexShrink: 1,
                   }}
@@ -513,11 +528,11 @@ export default function PhotoLightboxScreen() {
                 marginTop: 6,
                 height: 46,
                 borderRadius: 14,
-                backgroundColor: '#8C5851',
+                backgroundColor: tokenColors.primary,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14, color: '#FFFFFF' }}>
+              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14, color: tokenColors.onPrimary }}>
                 Done
               </Text>
             </Pressable>
@@ -532,18 +547,18 @@ export default function PhotoLightboxScreen() {
         animationType="fade"
         onRequestClose={() => setDeleteModalOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.72)', justifyContent: 'center', padding: 22 }}>
-          <View style={{ backgroundColor: '#241F1E', borderRadius: 22, padding: 20, gap: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 20, color: '#F8F6F1' }}>
+          <View style={{ backgroundColor: tokenColors.lightboxSurface, borderRadius: 22, padding: 20, gap: 12, borderWidth: 1, borderColor: tokenColors.lightboxBorder }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 20, color: tokenColors.lightboxInk }}>
               Permanently Delete Photo?
             </Text>
-            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: '#C7BFB9', lineHeight: 20 }}>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: tokenColors.lightboxInkMuted, lineHeight: 20 }}>
               This photo will be permanently deleted right away and will not be moved to a trash bin.
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
               <Pressable
                 onPress={() => setDeleteModalOpen(false)}
-                style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#F8F6F1' }}>Cancel</Text>
+                style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: tokenColors.lightboxBorder, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: tokenColors.lightboxInk }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -551,8 +566,8 @@ export default function PhotoLightboxScreen() {
                   deletePhoto(photo.id);
                   router.back();
                 }}
-                style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: '#C94A4A', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>Delete Forever</Text>
+                style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: darkColors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: darkColors.onPrimary }}>Delete Forever</Text>
               </Pressable>
             </View>
           </View>
@@ -611,7 +626,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tokenColors.lightboxInk,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 999,

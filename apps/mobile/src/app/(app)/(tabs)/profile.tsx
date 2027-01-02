@@ -1,4 +1,4 @@
-import { useAuth, useClerk, useUser } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -28,9 +28,7 @@ import { useStudio } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function ProfileScreen() {
-  const { isSignedIn } = useAuth();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { isSignedIn, user, signOut } = useSupabaseAuth();
   const { colors, fonts } = useTheme();
   const {
     galleryTheme,
@@ -80,15 +78,10 @@ export default function ProfileScreen() {
       base64: true,
     });
     if (res.canceled || !res.assets[0]?.base64) return;
-    try {
-      await user.setProfileImage({
-        file: `data:image/jpeg;base64,${res.assets[0].base64}`,
-      });
-      await refreshData();
-      Alert.alert('Updated', 'Profile photo updated.');
-    } catch {
-      Alert.alert('Update Failed', 'Could not update profile photo.');
-    }
+    Alert.alert(
+      'Storage Deferred',
+      'Avatar upload will be enabled once the storage backend is connected.'
+    );
   };
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [notifPrefsOpen, setNotifPrefsOpen] = useState(false);
@@ -149,12 +142,12 @@ export default function ProfileScreen() {
             <View style={styles.identityRow}>
               <Pressable onPress={() => isSignedIn && void handlePickSelfie()} style={styles.avatarWrap}>
                 {avatarUrl ? (
-                  <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
+                  <Image source={{ uri: avatarUrl }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
                 ) : (
                   <Ionicons name="person-circle-outline" size={56} color={colors.inkMuted} />
                 )}
-                <View style={[styles.editBadge, { backgroundColor: colors.primary }]}>
-                  <Ionicons name={isSignedIn ? 'camera' : 'checkmark'} size={11} color="#FFFFFF" />
+                <View style={[styles.editBadge, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
+                  <Ionicons name={isSignedIn ? 'camera' : 'checkmark'} size={11} color={colors.onPrimary} />
                 </View>
               </Pressable>
               <View style={styles.identityMeta}>
@@ -460,7 +453,7 @@ export default function ProfileScreen() {
                       value={notificationPrefs[item.key]}
                       onValueChange={(val) => setNotificationPref(item.key, val)}
                       trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                      thumbColor="#FFFFFF"
+                      thumbColor={colors.onPrimary}
                     />
                   </View>
                 ))}
@@ -503,8 +496,8 @@ export default function ProfileScreen() {
                 })
               }
               style={[styles.helpBtn, { backgroundColor: colors.primary }]}>
-              <Ionicons name="logo-instagram" size={17} color="#FFFFFF" />
-              <Text style={[styles.helpBtnText, { fontFamily: fonts.bodyMedium }]}>
+              <Ionicons name="logo-instagram" size={17} color={colors.onPrimary} />
+              <Text style={[styles.helpBtnText, { fontFamily: fonts.bodyMedium, color: colors.onPrimary }]}>
                 Message Purusharth Studio
               </Text>
             </Pressable>
@@ -581,7 +574,7 @@ export default function ProfileScreen() {
               disabled={savingProfile}
               onPress={() => void handleSaveProfile()}
               style={{ height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: savingProfile ? 0.6 : 1 }}>
-              <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>
+              <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.onPrimary }}>
                 {savingProfile ? 'Saving…' : 'Save Profile'}
               </Text>
             </Pressable>
@@ -646,7 +639,6 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#EAE5DE',
   },
   editBadge: {
     position: 'absolute',
@@ -656,7 +648,6 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -809,7 +800,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   helpBtnText: {
-    color: '#FFFFFF',
     fontSize: 14.5,
   },
   linkRow: {

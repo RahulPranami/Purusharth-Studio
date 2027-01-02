@@ -32,10 +32,10 @@ export default function NotificationsScreen() {
         { backgroundColor: colors.surface, borderColor: colors.border },
       ]}>
       <View style={styles.avatarWrap}>
-        <Image source={{ uri: item.avatarUrl }} style={styles.avatar} contentFit="cover" />
+        <Image source={{ uri: item.avatarUrl }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
         {item.badgeType === 'ai' && (
-          <View style={[styles.miniBadge, { backgroundColor: colors.primary }]}>
-            <Ionicons name="sparkles" size={10} color="#FFFFFF" />
+          <View style={[styles.miniBadge, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
+            <Ionicons name="sparkles" size={10} color={colors.onPrimary} />
           </View>
         )}
       </View>
@@ -85,7 +85,7 @@ export default function NotificationsScreen() {
               <Text style={[styles.segText, { fontFamily: fonts.bodySemiBold }, { color: colors.ink }]}>All</Text>
               {unreadCount > 0 && (
                 <View style={[styles.segBadge, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.segBadgeText, { fontFamily: fonts.bodySemiBold }]}>{unreadCount}</Text>
+                  <Text style={[styles.segBadgeText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>{unreadCount}</Text>
                 </View>
               )}
             </Pressable>
@@ -202,7 +202,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segBadgeText: {
-    color: '#FFFFFF',
     fontSize: 10.5,
   },
   sectionLabel: {
@@ -232,7 +231,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#EAE5DE',
   },
   miniBadge: {
     position: 'absolute',
@@ -242,7 +240,6 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },

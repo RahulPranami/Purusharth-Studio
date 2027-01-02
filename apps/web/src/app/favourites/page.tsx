@@ -1,6 +1,6 @@
 "use client";
 
-import { SignInButton, useAuth } from "@clerk/nextjs";
+import { SignInTrigger, useSupabaseAuth } from "@/components/auth-provider";
 import { Check, CheckSquare, Download, Heart, Lock, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -8,7 +8,7 @@ import { useStudioStore } from "@/components/studio-store";
 import { downloadPhotosAsZip } from "@/lib/bulk-download";
 
 export default function FavouritesPage() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useSupabaseAuth();
   const { photos, favouriteIds, albumPickIds, downloadOriginal, setDownloadOriginal, toggleFavourite } = useStudioStore();
   const favs = photos.filter((p) => favouriteIds.includes(p.id) && p.moderationStatus === "approved");
 
@@ -55,11 +55,11 @@ export default function FavouritesPage() {
         <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
           Saved photos and album shortlists are private to your account.
         </p>
-        <SignInButton mode="redirect">
+        <SignInTrigger>
           <button type="button" className="rounded-full px-6 py-2.5 text-sm font-semibold text-white" style={{ backgroundColor: "var(--ps-primary)" }}>
             Sign In
           </button>
-        </SignInButton>
+        </SignInTrigger>
       </div>
     );
   }

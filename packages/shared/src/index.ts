@@ -9,3 +9,4 @@ export * from "./repository";
 export * from "./mockRepository";
 export * from "./syntheticSqlRepository";
 export * from "./repositoryFactory";
+export * from "./monitoring";

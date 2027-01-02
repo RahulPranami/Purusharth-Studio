@@ -1,4 +1,4 @@
-import { useAuth } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,7 +27,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { isAnalyzerConfigured, resolveR2MediaUrl, uploadPhotoToR2AndIndex } from '@/lib/analyzer';
 
 export default function EventsHomeScreen() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSupabaseAuth();
   const { colors, fonts } = useTheme();
   const { events, photos, unreadCount, dataLoading, dataError, refreshData, createEvent } = useStudio();
 
@@ -162,7 +162,7 @@ export default function EventsHomeScreen() {
                     <Ionicons name="notifications-outline" size={21} color={colors.inkSecondary} />
                     {unreadCount > 0 && (
                       <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                        <Text style={[styles.badgeText, { fontFamily: fonts.bodySemiBold }]}>{unreadCount}</Text>
+                        <Text style={[styles.badgeText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>{unreadCount}</Text>
                       </View>
                     )}
                   </Pressable>
@@ -188,7 +188,7 @@ export default function EventsHomeScreen() {
                     paddingVertical: 8,
                     borderRadius: 999,
                   }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontFamily: fonts.bodySemiBold }}>
+                  <Text style={{ color: colors.onPrimary, fontSize: 13, fontFamily: fonts.bodySemiBold }}>
                     Sign In
                   </Text>
                 </Pressable>
@@ -241,8 +241,8 @@ export default function EventsHomeScreen() {
                 { backgroundColor: colors.primary },
                 pressed && styles.pressed,
               ]}>
-              <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
-              <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium }]}>Create Event</Text>
+              <Ionicons name="add-circle-outline" size={18} color={colors.onPrimary} />
+              <Text style={[styles.primaryActionText, { fontFamily: fonts.bodyMedium, color: colors.onPrimary }]}>Create Event</Text>
             </Pressable>
           </View>
           )}
@@ -367,7 +367,7 @@ export default function EventsHomeScreen() {
                     },
                     pressed && styles.pressedCard,
                   ]}>
-                  <View style={[styles.coverWrap, isGrid && styles.coverWrapGrid]}>
+                  <View style={[styles.coverWrap, isGrid && styles.coverWrapGrid, { backgroundColor: colors.surfaceHigh }]}>
                     <Image
                       source={{ uri: event.coverUrl }}
                       style={styles.coverImage}
@@ -388,17 +388,17 @@ export default function EventsHomeScreen() {
                       <Ionicons
                         name={isPublic ? 'globe-outline' : 'qr-code-outline'}
                         size={14}
-                        color="#F8F6F1"
+                        color={colors.lightboxInk}
                       />
                       {!isGrid && (
-                        <Text style={[styles.qrCardText, { fontFamily: fonts.bodySemiBold }]}>
+                        <Text style={[styles.qrCardText, { fontFamily: fonts.bodySemiBold, color: colors.lightboxInk }]}>
                           {isPublic ? 'Public' : 'QR Pass'}
                         </Text>
                       )}
                     </Pressable>
                     )}
                     <LiquidGlassSurface tone="dark" intensity={55} style={styles.photoCountBadge}>
-                      <Text style={[styles.photoCountText, { fontFamily: fonts.bodyMedium }]}>{event.photoCount} Photos</Text>
+                      <Text style={[styles.photoCountText, { fontFamily: fonts.bodyMedium, color: colors.lightboxInk }]}>{event.photoCount} Photos</Text>
                     </LiquidGlassSurface>
                   </View>
 
@@ -612,7 +612,7 @@ export default function EventsHomeScreen() {
                   value={newPublic}
                   onValueChange={setNewPublic}
                   trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={colors.onPrimary}
                 />
               </View>
 
@@ -632,7 +632,7 @@ export default function EventsHomeScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 14.5 }}>
+                <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemiBold, fontSize: 14.5 }}>
                   {creating ? 'Creating…' : 'Create Event'}
                 </Text>
               </Pressable>
@@ -709,7 +709,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: '#FFFFFF',
     fontSize: 9.5,
   },
   searchWrap: {
@@ -754,7 +753,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   primaryActionText: {
-    color: '#FFFFFF',
     fontSize: 13.5,
   },
   categoriesRow: {
@@ -814,7 +812,6 @@ const styles = StyleSheet.create({
   coverWrap: {
     width: '100%',
     aspectRatio: 16 / 10,
-    backgroundColor: '#EAE5DE',
   },
   coverWrapGrid: {
     aspectRatio: 4 / 3,
@@ -836,7 +833,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(140, 88, 81, 0.9)',
   },
   qrCardText: {
-    color: '#F8F6F1',
     fontSize: 11,
     letterSpacing: 0.3,
   },
@@ -850,7 +846,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(26, 22, 21, 0.72)',
   },
   photoCountText: {
-    color: '#F8F6F1',
     fontSize: 11,
     letterSpacing: 0.2,
   },

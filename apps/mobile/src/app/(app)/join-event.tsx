@@ -159,7 +159,7 @@ export default function JoinEventModal() {
             onPress={() => void submitCode(code)}
             disabled={joining}
             style={[styles.joinBtn, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.joinBtnText, { fontFamily: fonts.bodySemiBold }]}>
+            <Text style={[styles.joinBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
               {joining ? 'Joining…' : 'Join Event'}
             </Text>
           </Pressable>
@@ -172,7 +172,7 @@ export default function JoinEventModal() {
         animationType="fade"
         presentationStyle="fullScreen"
         onRequestClose={() => setScannerOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: '#1A1615' }}>
+        <View style={{ flex: 1, backgroundColor: colors.lightboxBg }}>
           <CameraView
             style={StyleSheet.absoluteFill}
             facing="back"
@@ -188,19 +188,19 @@ export default function JoinEventModal() {
           />
           <SafeAreaView style={{ flex: 1, justifyContent: 'space-between', padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFFFFF' }}>
+              <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.lightboxInk }}>
                 Scan Event QR
               </Text>
               <Pressable
                 onPress={() => setScannerOpen(false)}
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(26,22,21,0.6)', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="close" size={22} color="#FFFFFF" />
+                <Ionicons name="close" size={22} color={colors.lightboxInk} />
               </Pressable>
             </View>
 
             <View style={{ alignItems: 'center', gap: 16 }}>
-              <View style={[styles.viewfinderBox, { width: 240, height: 240, borderColor: '#FFFFFF' }]} />
-              <Text style={{ color: '#F8F6F1', fontSize: 13.5, textAlign: 'center', fontFamily: fonts.bodyMedium }}>
+              <View style={[styles.viewfinderBox, { width: 240, height: 240, borderColor: colors.lightboxInk }]} />
+              <Text style={{ color: colors.lightboxInk, fontSize: 13.5, textAlign: 'center', fontFamily: fonts.bodyMedium }}>
                 Point your camera at the Purusharth Studio event QR pass
               </Text>
             </View>
@@ -212,11 +212,11 @@ export default function JoinEventModal() {
                 borderRadius: 999,
                 backgroundColor: 'rgba(26,22,21,0.72)',
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.28)',
+                borderColor: colors.lightboxBorder,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 14 }}>
+              <Text style={{ color: colors.lightboxInk, fontFamily: fonts.bodySemiBold, fontSize: 14 }}>
                 Enter Event Code Manually
               </Text>
             </Pressable>
@@ -327,7 +327,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   joinBtnText: {
-    color: '#FFFFFF',
     fontSize: 14.5,
   },
   cameraBox: {

@@ -1,10 +1,11 @@
-import { useUser } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import { Ionicons } from '@expo/vector-icons';
+import { BottomSheet } from '@expo/ui';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandAttribution } from '@/components/brand-mark';
@@ -24,7 +25,7 @@ const MATCH_FILTERS = ['All Matches', 'Wedding', 'Engagement', 'Highlights'];
 
 export default function FaceMatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useUser();
+  const { user } = useSupabaseAuth();
   const { colors, fonts } = useTheme();
   const {
     events,
@@ -177,9 +178,9 @@ export default function FaceMatchScreen() {
             ]}>
             <View style={styles.summaryTop}>
               <View style={styles.avatarWrap}>
-                <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
-                <View style={[styles.checkBadge, { backgroundColor: colors.primary }]}>
-                  <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                <Image source={{ uri: avatarUrl }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
+                <View style={[styles.checkBadge, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
+                  <Ionicons name="checkmark" size={11} color={colors.onPrimary} />
                 </View>
               </View>
               <View style={styles.summaryMeta}>
@@ -229,7 +230,7 @@ export default function FaceMatchScreen() {
                       borderColor: active ? colors.primary : colors.border,
                     },
                   ]}>
-                  <Text style={[styles.chipText, { fontFamily: fonts.bodyMedium }, { color: active ? '#FFFFFF' : colors.ink }]}>
+                  <Text style={[styles.chipText, { fontFamily: fonts.bodyMedium }, { color: active ? colors.onPrimary : colors.ink }]}>
                     {f === 'All Matches' ? `All Matches (${visibleMatches.length})` : f}
                   </Text>
                 </Pressable>
@@ -245,8 +246,8 @@ export default function FaceMatchScreen() {
                 Alert.alert(res.status === 'saved' ? 'Saved to Photos' : 'Export Notice', res.message);
               }}
               style={[styles.downloadAllBtn, { backgroundColor: colors.primary }]}>
-              <Ionicons name="download-outline" size={17} color="#FFFFFF" />
-              <Text style={[styles.downloadAllText, { fontFamily: fonts.bodyMedium }]}>Save All ({filtered.length})</Text>
+              <Ionicons name="download-outline" size={17} color={colors.onPrimary} />
+              <Text style={[styles.downloadAllText, { fontFamily: fonts.bodyMedium, color: colors.onPrimary }]}>Save All ({filtered.length})</Text>
             </Pressable>
 
             <Pressable
@@ -299,7 +300,7 @@ export default function FaceMatchScreen() {
               const decision = faceMatchDecisions[photo.id];
               const customLabel = eventFaceLabels[`${event.id}:${photo.id}`];
               return (
-                <View key={photo.id} style={[styles.tile, { height: 'auto', aspectRatio: undefined }]}>
+                <View key={photo.id} style={[styles.tile, { height: 'auto', aspectRatio: undefined, backgroundColor: colors.surfaceHigh }]}>
                   <Pressable
                     onPress={() =>
                       router.push({
@@ -327,7 +328,7 @@ export default function FaceMatchScreen() {
                       <Ionicons
                         name={isFav ? 'heart' : 'heart-outline'}
                         size={14}
-                        color="#FFFFFF"
+                        color={colors.lightboxInk}
                       />
                     </Pressable>
                   </Pressable>
@@ -360,7 +361,7 @@ export default function FaceMatchScreen() {
                             setLabelingPhotoId(null);
                           }}
                           style={{ backgroundColor: colors.primary, borderRadius: 6, paddingHorizontal: 8, justifyContent: 'center' }}>
-                          <Text style={{ color: '#FFFFFF', fontSize: 10, fontFamily: fonts.bodySemiBold }}>Save</Text>
+                          <Text style={{ color: colors.onPrimary, fontSize: 10, fontFamily: fonts.bodySemiBold }}>Save</Text>
                         </Pressable>
                       </View>
                     ) : (
@@ -386,50 +387,52 @@ export default function FaceMatchScreen() {
             </View>
           )}
 
-          {/* Selfie Onboarding & Consent Modal */}
-          <Modal visible={onboardingOpen} transparent animationType="slide" onRequestClose={() => setOnboardingOpen(false)}>
-            <View style={{ flex: 1, backgroundColor: 'rgba(26,22,21,0.52)', justifyContent: 'flex-end' }}>
-              <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 14 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>Find My Photos</Text>
-                  <Pressable onPress={() => setOnboardingOpen(false)}>
-                    <Ionicons name="close" size={22} color={colors.ink} />
-                  </Pressable>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Image source={{ uri: avatarUrl }} style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: colors.surfaceLow }} contentFit="cover" />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Pressable onPress={handlePickSelfie} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.canvas }}>
-                      <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: colors.ink }}>Choose Selfie Photo</Text>
-                    </Pressable>
-                    <Text style={{ fontSize: 11, fontFamily: fonts.body, color: colors.inkSecondary }}>
-                      Good daylight, no sunglasses, one clear face.
-                    </Text>
-                  </View>
-                </View>
-                <View style={{ backgroundColor: colors.surfaceLow, borderRadius: 12, padding: 12 }}>
-                  <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.body, color: colors.inkSecondary }}>
-                    Prototype Consent: Your selfie is used solely to group matching photos in this event. Confirm matches or report incorrect ones anytime.
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    setConsentChecked((prev) => !prev);
-                    if (consentError) setConsentError('');
-                  }}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Ionicons name={consentChecked ? 'checkbox' : 'square-outline'} size={20} color={consentChecked ? colors.primary : colors.inkMuted} />
-                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bodyMedium, color: colors.ink }}>
-                    I consent to use my selfie for photo matching in {event.title}.
-                  </Text>
-                </Pressable>
-                {consentError ? <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{consentError}</Text> : null}
-                <Pressable onPress={handleStartScan} style={{ backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontFamily: fonts.bodySemiBold }}>Scan My Photos</Text>
+          {/* Selfie Onboarding & Consent Native BottomSheet (@expo/ui) */}
+          <BottomSheet
+            isPresented={onboardingOpen}
+            onDismiss={() => setOnboardingOpen(false)}
+            containerColor={colors.surface}
+            contentPadding={{ top: 12, bottom: 28, left: 20, right: 20 }}>
+            <View style={{ gap: 14 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>Find My Photos</Text>
+                <Pressable accessibilityLabel="Close" onPress={() => setOnboardingOpen(false)}>
+                  <Ionicons name="close" size={22} color={colors.ink} />
                 </Pressable>
               </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Image source={{ uri: avatarUrl }} style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: colors.surfaceLow }} contentFit="cover" />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Pressable onPress={handlePickSelfie} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.canvas }}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.bodySemiBold, color: colors.ink }}>Choose Selfie Photo</Text>
+                  </Pressable>
+                  <Text style={{ fontSize: 11, fontFamily: fonts.body, color: colors.inkSecondary }}>
+                    Good daylight, no sunglasses, one clear face.
+                  </Text>
+                </View>
+              </View>
+              <View style={{ backgroundColor: colors.surfaceLow, borderRadius: 12, padding: 12 }}>
+                <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.body, color: colors.inkSecondary }}>
+                  Prototype Consent: Your selfie is used solely to group matching photos in this event. Confirm matches or report incorrect ones anytime.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  setConsentChecked((prev) => !prev);
+                  if (consentError) setConsentError('');
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Ionicons name={consentChecked ? 'checkbox' : 'square-outline'} size={20} color={consentChecked ? colors.primary : colors.inkMuted} />
+                <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bodyMedium, color: colors.ink }}>
+                  I consent to use my selfie for photo matching in {event.title}.
+                </Text>
+              </Pressable>
+              {consentError ? <Text style={{ color: colors.danger, fontSize: 12, fontFamily: fonts.bodyMedium }}>{consentError}</Text> : null}
+              <Pressable onPress={handleStartScan} style={{ backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
+                <Text style={{ color: colors.onPrimary, fontSize: 14, fontFamily: fonts.bodySemiBold }}>Scan My Photos</Text>
+              </Pressable>
             </View>
-          </Modal>
+          </BottomSheet>
 
           {/* Tip Card */}
           <View
@@ -513,7 +516,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#EAE5DE',
   },
   checkBadge: {
     position: 'absolute',
@@ -523,7 +525,6 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -601,7 +602,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   downloadAllText: {
-    color: '#FFFFFF',
     fontSize: 14,
   },
   viewGalleryBtn: {
@@ -627,7 +627,6 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#EAE5DE',
   },
   tileImg: {
     width: '100%',

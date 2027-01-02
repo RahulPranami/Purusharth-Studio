@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { STUDIO_LOGO } from '@/components/brand-mark';
-import { brand, colors as tokenColors, Shadows } from '@/constants/theme';
+import { brand, colors as tokenColors, darkColors, Shadows } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type LuxuryQRCardProps = {
@@ -113,7 +113,7 @@ export function LuxuryQRCard({
     opacity: 0.25 + sheen.get() * 0.45,
   }));
 
-  const surfaceBg = darkMode ? '#241F1E' : tokenColors.surface;
+  const surfaceBg = darkMode ? darkColors.surface : tokenColors.surface;
   const borderColor = darkMode ? 'rgba(248, 246, 241, 0.16)' : tokenColors.borderStrong;
   const titleColor = darkMode ? tokenColors.lightboxInk : tokenColors.ink;
   const mutedColor = darkMode ? tokenColors.lightboxInkMuted : tokenColors.inkSecondary;
@@ -326,6 +326,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   qrQuietZone: {
+    // Intentional fixed white quiet zone for reliable camera QR scanning in dark mode.
     backgroundColor: '#FFFFFF',
     padding: 16,
     borderRadius: 18,
@@ -337,6 +338,7 @@ const styles = StyleSheet.create({
   },
   centerLogoHalo: {
     position: 'absolute',
+    // Intentional fixed white halo for contrast behind center studio emblem in QR code.
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',

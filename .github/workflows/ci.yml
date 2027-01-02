@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js-verify:
+    name: JS Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Lint web
+        run: npm run lint --workspace=apps/web
+
+      - name: Lint mobile
+        run: npm run lint --workspace=apps/mobile
+
+      - name: Run unit tests (web + mobile)
+        run: npm run test
+
+      - name: Build web
+        run: npm run build --workspace=apps/web
+
+  web-e2e:
+    name: Web E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system deps on cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Run Playwright smoke tests
+        run: npm run test:e2e --workspace=apps/web
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+
+  db-verify:
+    name: Supabase DB & pgTAP RLS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check for active Supabase migrations and pgTAP tests
+        id: check-db
+        run: |
+          if compgen -G "supabase/migrations/*.sql" > /dev/null && compgen -G "supabase/tests/*.sql" > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping db-verify: supabase/migrations/*.sql or supabase/tests/*.sql not present yet."
+          fi
+
+      - name: Setup Supabase CLI
+        if: steps.check-db.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        if: steps.check-db.outputs.ready == 'true'
+        run: supabase start
+
+      - name: Reset DB and apply migrations
+        if: steps.check-db.outputs.ready == 'true'
+        run: supabase db reset
+
+      - name: Run pgTAP RLS tests
+        if: steps.check-db.outputs.ready == 'true'
+        run: supabase test db
+
+      - name: Stop local Supabase
+        if: always() && steps.check-db.outputs.ready == 'true'
+        run: supabase stop --no-backup
+
+  analyzer-verify:
+    name: Python Analyzer (ruff + pytest)
+    runs-on: ubuntu-latest
+    env:
+      FACE_ENGINE: mock
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check for analyzer service
+        id: check-analyzer
+        run: |
+          if [ -f "services/analyzer/pyproject.toml" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping analyzer-verify: services/analyzer/pyproject.toml not present yet."
+          fi
+
+      - name: Setup uv
+        if: steps.check-analyzer.outputs.ready == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/analyzer/uv.lock
+
+      - name: Sync dependencies
+        if: steps.check-analyzer.outputs.ready == 'true'
+        working-directory: services/analyzer
+        run: uv sync --frozen
+
+      - name: Run ruff check
+        if: steps.check-analyzer.outputs.ready == 'true'
+        working-directory: services/analyzer
+        run: uv run ruff check
+
+      - name: Run pytest (MockFaceEngine)
+        if: steps.check-analyzer.outputs.ready == 'true'
+        working-directory: services/analyzer
+        run: uv run pytest

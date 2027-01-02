@@ -23,7 +23,7 @@ export function isSupabaseConfigured(): boolean {
   return getSupabaseUrl().length > 0 && getSupabaseAnonKey().length > 0;
 }
 
-export function createClerkSupabaseClient(
+export function createSupabaseDataClient(
   getToken: () => Promise<string | null>
 ): SupabaseClient {
   return createClient(getSupabaseUrl(), getSupabaseAnonKey(), {

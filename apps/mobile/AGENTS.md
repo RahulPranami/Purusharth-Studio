@@ -10,18 +10,27 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+This monorepo uses **plain `npm` workspaces** (`package-lock.json` at repo root; no `bun.lock`).
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo install <package>              # ALWAYS use instead of npm install for Expo/RN packages — resolves SDK-compatible versions
+npm run dev:mobile                      # start Expo dev server (from repo root)
+npm run typecheck --workspace=apps/mobile
+npm run lint --workspace=apps/mobile    # expo lint
+npm run test --workspace=apps/mobile    # jest --watchAll=false
+npm run verify --workspace=apps/mobile  # typecheck + lint + jest
+npx expo-doctor                         # diagnose dependency and config issues
+npx expo install --fix                  # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `verify` before declaring any mobile task done.
+
+## Repo conventions & skills
+- **Shared packages:** Uses `@purusharth/shared` and `@purusharth/tokens` (both wired in `package.json`).
+- **Default font theme:** `src/constants/font-themes.ts` defaults to `bricolage` (`Bricolage Grotesque` + `DM Sans`), matching `packages/tokens`'s `DEFAULT_TYPOGRAPHY_THEME_ID` (`"modern-studio"`), with `Noto Sans Gujarati` fallback.
+- **Liquid Glass:** Shared surface lives in `src/components/liquid-glass.tsx`; consult `ios-hig-design` when changing floating tab bar, sheets, badges, or lightbox chrome.
+- **Mobile skills:** Start with `expo-overview`, then load the relevant specialist (`expo-router`, `expo-native-ui`, `expo-ui`, `expo-data-fetching`, `expo-animation`, `expo-design-system`, `vercel-react-native-skills`, `expo-dev-client`, `eas-workflows`, `eas-app-stores`).
+- **Windows builds:** If `react-native-reanimated` CMake hits the Windows 260-char path limit, build from a short drive path (`subst`).
 
 ## Navigation & Routing
 

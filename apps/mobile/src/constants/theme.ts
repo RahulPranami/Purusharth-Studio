@@ -1,8 +1,15 @@
 import { Platform } from 'react-native';
 
-import { brand, colors, highlightCategories, radius, spacing } from '@purusharth/tokens';
+import {
+  brand,
+  colors,
+  darkColors,
+  highlightCategories,
+  radius,
+  spacing,
+} from '@purusharth/tokens';
 
-export { brand, colors, highlightCategories, radius, spacing };
+export { brand, colors, darkColors, highlightCategories, radius, spacing };
 
 export const ThemeColors = {
   light: {
@@ -18,6 +25,7 @@ export const ThemeColors = {
     primary: colors.primary,
     primaryHover: colors.primaryHover,
     primarySoft: colors.primarySoft,
+    onPrimary: colors.onPrimary,
     dustyClay: colors.dustyClay,
     deepOxblood: colors.deepOxblood,
     success: colors.success,
@@ -26,37 +34,52 @@ export const ThemeColors = {
     warningBg: colors.warningBg,
     danger: colors.danger,
     dangerBg: colors.dangerBg,
+    lightboxBg: colors.lightboxBg,
+    lightboxSurface: colors.lightboxSurface,
+    lightboxBorder: colors.lightboxBorder,
+    lightboxInk: colors.lightboxInk,
+    lightboxInkMuted: colors.lightboxInkMuted,
+    placeholder: colors.placeholder,
+    onDarkAccent: colors.onDarkAccent,
   },
   dark: {
-    canvas: '#1A1615',
-    surface: '#241F1E',
-    surfaceLow: '#2E2826',
-    surfaceHigh: '#38312F',
-    ink: '#F8F6F1',
-    inkSecondary: '#C8BFB9',
-    inkMuted: '#998E88',
-    border: '#3D3532',
-    borderStrong: '#524642',
-    primary: '#B87C73',
-    primaryHover: '#C98E85',
-    primarySoft: '#352623',
-    dustyClay: '#B6988F',
-    deepOxblood: '#F3B8B2',
-    success: '#7BC49D',
-    successBg: '#1E2E26',
-    warning: '#E6B86C',
-    warningBg: '#302719',
-    danger: '#E88B95',
-    dangerBg: '#341D20',
+    canvas: darkColors.canvas,
+    surface: darkColors.surface,
+    surfaceLow: darkColors.surfaceLow,
+    surfaceHigh: darkColors.surfaceHigh,
+    ink: darkColors.ink,
+    inkSecondary: darkColors.inkSecondary,
+    inkMuted: darkColors.inkMuted,
+    border: darkColors.border,
+    borderStrong: darkColors.borderStrong,
+    primary: darkColors.primary,
+    primaryHover: darkColors.primaryHover,
+    primarySoft: darkColors.primarySoft,
+    onPrimary: darkColors.onPrimary,
+    dustyClay: darkColors.dustyClay,
+    deepOxblood: darkColors.deepOxblood,
+    success: darkColors.success,
+    successBg: darkColors.successBg,
+    warning: darkColors.warning,
+    warningBg: darkColors.warningBg,
+    danger: darkColors.danger,
+    dangerBg: darkColors.dangerBg,
+    lightboxBg: darkColors.lightboxBg,
+    lightboxSurface: darkColors.lightboxSurface,
+    lightboxBorder: darkColors.lightboxBorder,
+    lightboxInk: darkColors.lightboxInk,
+    lightboxInkMuted: darkColors.lightboxInkMuted,
+    placeholder: darkColors.placeholder,
+    onDarkAccent: darkColors.onDarkAccent,
   },
 } as const;
 
-export type AppTheme = typeof ThemeColors.light;
+export type AppTheme = { [K in keyof typeof ThemeColors.light]: string };
 
 export const Shadows = {
   card: Platform.select({
     ios: {
-      shadowColor: '#1A1615',
+      shadowColor: colors.ink,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.05,
       shadowRadius: 8,
@@ -71,7 +94,7 @@ export const Shadows = {
   }),
   floatingNav: Platform.select({
     ios: {
-      shadowColor: '#1A1615',
+      shadowColor: colors.ink,
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0.1,
       shadowRadius: 24,
@@ -86,7 +109,7 @@ export const Shadows = {
   }),
   fab: Platform.select({
     ios: {
-      shadowColor: '#1A1615',
+      shadowColor: colors.ink,
       shadowOffset: { width: 0, height: 6 },
       shadowOpacity: 0.18,
       shadowRadius: 14,

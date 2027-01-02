@@ -1,10 +1,10 @@
 "use client";
 
-import { Show, SignInButton, useAuth, UserButton } from "@clerk/nextjs";
-import { Bell, Heart, Images, ShieldCheck, User } from "lucide-react";
+import { Bell, Heart, Images, LogOut, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import { SignInTrigger, SignOutTrigger, useSupabaseAuth } from "./auth-provider";
 import { useStudioStore } from "./studio-store";
 
 function subscribeScroll(callback: () => void) {
@@ -14,7 +14,7 @@ function subscribeScroll(callback: () => void) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSupabaseAuth();
   const { notifications, unreadCount, pendingCount, demoRole, markNotificationRead, markAllRead } = useStudioStore();
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -110,8 +110,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           <div className="relative flex items-center gap-2">
-            <Show when="signed-out">
-              <SignInButton mode="redirect">
+            {!isSignedIn ? (
+              <SignInTrigger>
                 <button
                   type="button"
                   className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
@@ -123,28 +123,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   Sign In
                 </button>
-              </SignInButton>
-            </Show>
-            <Show when="signed-in">
-              <UserButton />
-              <button
-                type="button"
-                onClick={() => setNotifOpen((o) => !o)}
-                aria-label="Notifications"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border transition hover:opacity-80"
-                style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span
-                    className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white"
-                    style={{ backgroundColor: "var(--ps-primary)" }}
+              </SignInTrigger>
+            ) : (
+              <>
+                <SignOutTrigger>
+                  <button
+                    type="button"
+                    aria-label="Sign out"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border transition hover:opacity-80"
+                    style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
                   >
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-            </Show>
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </SignOutTrigger>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((o) => !o)}
+                  aria-label="Notifications"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full border transition hover:opacity-80"
+                  style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span
+                      className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white"
+                      style={{ backgroundColor: "var(--ps-primary)" }}
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
 
             {isSignedIn && notifOpen && (
               <div

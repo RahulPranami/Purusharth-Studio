@@ -1,6 +1,6 @@
 "use client";
 
-import { SignInButton, SignOutButton, useAuth, useUser } from "@clerk/nextjs";
+import { SignInTrigger, SignOutTrigger, useSupabaseAuth } from "@/components/auth-provider";
 import {
   Camera,
   Check,
@@ -28,8 +28,7 @@ type ProfileSection = "profile" | "family" | "friends" | "preferences" | "suppor
 const RELATIONS = ["PARENT", "SPOUSE", "FAMILY", "PRIMARY"] as const;
 
 export default function ProfilePage() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
+  const { isLoaded, isSignedIn, user, supabase, refreshUser } = useSupabaseAuth();
   const {
     fontTheme,
     colorTheme,
@@ -69,8 +68,11 @@ export default function ProfilePage() {
     () => window.localStorage.getItem("ps_phone") ?? "+91 ",
     () => "+91 "
   );
-  const firstNameValue = firstName ?? user?.firstName ?? "";
-  const lastNameValue = lastName ?? user?.lastName ?? "";
+  const meta = (user?.user_metadata ?? {}) as Record<string, string | undefined>;
+  const fullName = meta.full_name || meta.name || "";
+  const [derivedFirst = "", ...derivedRest] = fullName.split(" ").filter(Boolean);
+  const firstNameValue = firstName ?? meta.first_name ?? derivedFirst;
+  const lastNameValue = lastName ?? meta.last_name ?? derivedRest.join(" ");
   const phoneValue = phoneDraft ?? savedPhone;
 
   const showToast = (msg: string) => {
@@ -97,7 +99,7 @@ export default function ProfilePage() {
         <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
           Account settings, Family Faces, Close Friends, and preferences live behind sign-in.
         </p>
-        <SignInButton mode="redirect">
+        <SignInTrigger>
           <button
             type="button"
             className="rounded-full px-6 py-2.5 text-sm font-semibold text-white"
@@ -105,7 +107,7 @@ export default function ProfilePage() {
           >
             Sign In
           </button>
-        </SignInButton>
+        </SignInTrigger>
       </div>
     );
   }
@@ -114,11 +116,20 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     try {
-      if (user) {
-        await user.update({
-          firstName: firstNameValue.trim() || undefined,
-          lastName: lastNameValue.trim() || undefined,
+      if (user && supabase) {
+        const nextFullName = [firstNameValue.trim(), lastNameValue.trim()].filter(Boolean).join(" ");
+        await supabase.auth.updateUser({
+          data: {
+            first_name: firstNameValue.trim() || undefined,
+            last_name: lastNameValue.trim() || undefined,
+            full_name: nextFullName || undefined,
+          },
         });
+        await supabase
+          .from("profiles")
+          .update({ full_name: nextFullName, phone: phoneValue.trim() || null })
+          .eq("id", user.id);
+        await refreshUser();
       }
       window.localStorage.setItem("ps_phone", phoneValue.trim());
       showToast("Profile updated.");
@@ -168,7 +179,7 @@ export default function ProfilePage() {
     { id: "support", label: "Privacy & Support", icon: Shield },
   ];
 
-  const activeAvatar = avatarPreview || user?.imageUrl || "/logo.jpg";
+  const activeAvatar = avatarPreview || meta.avatar_url || "/logo.jpg";
 
   return (
     <div className="space-y-6">
@@ -218,7 +229,7 @@ export default function ProfilePage() {
 
           <div className="my-2 border-t" style={{ borderColor: "var(--ps-border)" }} />
 
-          <SignOutButton>
+          <SignOutTrigger>
             <button
               type="button"
               className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition hover:opacity-80"
@@ -227,7 +238,7 @@ export default function ProfilePage() {
               <LogOut className="h-4 w-4 shrink-0" />
               Sign Out
             </button>
-          </SignOutButton>
+          </SignOutTrigger>
         </aside>
 
         {/* Main Panel */}
@@ -245,7 +256,7 @@ export default function ProfilePage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={activeAvatar}
-                      alt={user?.fullName || "Account"}
+                      alt={fullName || "Account"}
                       className="h-18 w-18 rounded-full border object-cover"
                       style={{ borderColor: "var(--ps-border-strong)" }}
                     />
@@ -261,7 +272,7 @@ export default function ProfilePage() {
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
                   </div>
                   <div>
-                    <p className="font-display text-2xl">{user?.fullName || firstNameValue || "Guest"}</p>
+                    <p className="font-display text-2xl">{fullName || firstNameValue || "Guest"}</p>
                     <p className="text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
                       Update Selfie · used for future AI photo matching
                     </p>
@@ -322,7 +333,7 @@ export default function ProfilePage() {
                   <input
                     id="pf-email"
                     disabled
-                    value={user?.primaryEmailAddress?.emailAddress || ""}
+                    value={user?.email || ""}
                     className="h-11 w-full rounded-xl border px-3.5 text-sm opacity-75"
                     style={{ backgroundColor: "var(--ps-surface-low)", borderColor: "var(--ps-border)" }}
                   />
@@ -431,13 +442,15 @@ export default function ProfilePage() {
                         </p>
                       </div>
                     </div>
-                    <Link
-                      href={`/events/${events[0]?.id ?? "parth-prashansha"}`}
-                      className="text-xs font-semibold"
-                      style={{ color: "var(--ps-primary)" }}
-                    >
-                      View
-                    </Link>
+                    {events[0] && (
+                      <Link
+                        href={`/events/${events[0].id}`}
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--ps-primary)" }}
+                      >
+                        View
+                      </Link>
+                    )}
                   </div>
                 ))}
               </div>
@@ -468,6 +481,18 @@ export default function ProfilePage() {
                       </option>
                     ))}
                   </select>
+                  <div
+                    aria-label="Typography theme preview"
+                    className="rounded-xl border px-4 py-3.5"
+                    style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border)" }}
+                  >
+                    <p className="font-display text-2xl leading-tight tracking-tight" style={{ color: "var(--ps-ink)" }}>
+                      Purusharth Studio · પુરુષાર્થ સ્ટુડિયો
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--ps-ink-secondary)" }}>
+                      Wedding photography &amp; private client archives — લગ્ન અને યાદગાર પ્રસંગોની સાચવણી.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between border-t pt-4" style={{ borderColor: "var(--ps-border)" }}>

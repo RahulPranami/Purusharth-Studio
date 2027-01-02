@@ -1,11 +1,10 @@
 "use client";
 
-import { SignInButton } from "@clerk/nextjs";
-import { ArrowUpRight, Mail, MapPin, Phone, Play } from "lucide-react";
+import type { ServicePackage } from "@purusharth/shared";
+import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
+import { SignInTrigger } from "./auth-provider";
 import type { WebEvent } from "./studio-store";
-
-const HERO_IMAGE = "/studio/portfolio/DhIiHRSkTWg.jpg";
 
 function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -26,194 +25,48 @@ function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-const HIGHLIGHTS = [
-  {
-    label: "Wedding",
-    image: "/studio/highlights/1_wedding.jpg",
-    url: "https://www.instagram.com/stories/highlights/18185613181441294/",
-  },
-  {
-    label: "Engagement",
-    image: "/studio/highlights/2_engagement.jpg",
-    url: "https://www.instagram.com/stories/highlights/18236043388332925/",
-  },
-  {
-    label: "Brides",
-    image: "/studio/highlights/3_brides.jpg",
-    url: "https://www.instagram.com/stories/highlights/18050845301830120/",
-  },
-  {
-    label: "Baby Shower",
-    image: "/studio/highlights/4_baby_shower.jpg",
-    url: "https://www.instagram.com/stories/highlights/18655874932059593/",
-  },
-  {
-    label: "Kanku Pagla",
-    image: "/studio/highlights/5_kanku_pagla.jpg",
-    url: "https://www.instagram.com/stories/highlights/18646300546040054/",
-  },
-  {
-    label: "Stories",
-    image: "/studio/highlights/6_stories.jpg",
-    url: "https://www.instagram.com/stories/highlights/17992117107085375/",
-  },
-  {
-    label: "BTS",
-    image: "/studio/highlights/7_bts.jpg",
-    url: "https://www.instagram.com/stories/highlights/17992238324996462/",
-  },
-  {
-    label: "Panchmasi",
-    image: "/studio/highlights/8_panchmasi.jpg",
-    url: "https://www.instagram.com/stories/highlights/17892520485622026/",
-  },
-] as const;
+function formatInrFromPaise(paise: number): string {
+  const rupees = Math.round(paise / 100);
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(rupees);
+}
 
-const WEDDING_FILMS = [
-  {
-    title: "Brijesh & Pranami",
-    thumbnail: "/studio/films/wTqzk6A_TWI.jpg",
-    url: "https://www.youtube.com/watch?v=wTqzk6A_TWI",
-  },
-  {
-    title: "Jeet & Turshali",
-    thumbnail: "/studio/films/36-un2SIlQ0.jpg",
-    url: "https://www.youtube.com/watch?v=36-un2SIlQ0",
-  },
-  {
-    title: "Divyesh & Riddhi",
-    thumbnail: "/studio/films/4bxKNPq03sk.jpg",
-    url: "https://www.youtube.com/watch?v=4bxKNPq03sk",
-  },
-  {
-    title: "Umang & Ishita",
-    thumbnail: "/studio/films/w23myrsGfZk.jpg",
-    url: "https://www.youtube.com/watch?v=w23myrsGfZk",
-  },
-  {
-    title: "Kanku Pagla",
-    thumbnail: "/studio/films/_MPGOQFnwVw.jpg",
-    url: "https://www.youtube.com/watch?v=_MPGOQFnwVw",
-  },
-  {
-    title: "Wedding Highlight 4K",
-    thumbnail: "/studio/films/P9JUsClNWLM.jpg",
-    url: "https://www.youtube.com/watch?v=P9JUsClNWLM",
-  },
-] as const;
-
-const PORTFOLIO_FRAMES = [
-  {
-    image: "/studio/portfolio/DhIiHRSkTWg.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/DhIiHRSkTWg/",
-    alt: "Wedding portrait captured by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/Dgsd6wNESME.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/Dgsd6wNESME/",
-    alt: "Couple celebration frame by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/Dgc1Dw_jQlI.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/Dgc1Dw_jQlI/",
-    alt: "Bridal story captured by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DgAiqoTmTcR.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/DgAiqoTmTcR/",
-    alt: "Editorial wedding moment by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DfG-fmmERtQ.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/DfG-fmmERtQ/",
-    alt: "Ceremonial portrait by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/Dehe3GNGa5w.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/Dehe3GNGa5w/",
-    alt: "Traditional celebration frame by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/Dd8B6MTGeex.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/Dd8B6MTGeex/",
-    alt: "Candid wedding frame by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DgiFWmzhSgL.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/reel/DgiFWmzhSgL/",
-    alt: "Wedding film reel still by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DhM6dl0TKAI.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/reel/DhM6dl0TKAI/",
-    alt: "Bridal highlight reel still by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DcKyCZiMUJP.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/reel/DcKyCZiMUJP/",
-    alt: "Celebration reel still by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/Db7SIsaDIQb.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/Db7SIsaDIQb/",
-    alt: "Family ceremony portrait by Purusharth Studio",
-  },
-  {
-    image: "/studio/portfolio/DZnfeECk4-L.jpg",
-    url: "https://www.instagram.com/purusharth_studio_/p/DZnfeECk4-L/",
-    alt: "Engagement story frame by Purusharth Studio",
-  },
-] as const;
-
-const SERVICES = [
-  {
-    title: "Weddings & Engagements",
-    detail: "Candid storytelling, sacred rituals, portraits, and full-day archival photography.",
-  },
-  {
-    title: "Pre-Wedding Films",
-    detail: "Location teasers and editorial couple stories filmed for cinema and keepsake viewing.",
-  },
-  {
-    title: "Bridal & Rituals",
-    detail: "Intimate bridal portraits, haldi, sangeet, and cherished Kanku Pagla traditions.",
-  },
-  {
-    title: "Baby Shower & Maternity",
-    detail: "Panchmasi, baby showers, and early family milestones preserved with quiet warmth.",
-  },
-  {
-    title: "Commercial, Product & Drone",
-    detail: "Crisp brand visuals, product lookbooks, and aerial cinematography across Gujarat.",
-  },
-  {
-    title: "Modelling Portfolios",
-    detail: "Editorial studio and outdoor lookbooks crafted with natural light and direction.",
-  },
-] as const;
-
-export function PublicLanding({ events }: { events: WebEvent[] }) {
-  const featured = events.slice(0, 3);
+export function PublicLanding({
+  events,
+  servicePackages = [],
+}: {
+  events: WebEvent[];
+  servicePackages?: ServicePackage[];
+}) {
+  const heroCover = events.find((e) => Boolean(e.coverUrl))?.coverUrl ?? "";
 
   return (
     <div className="w-full" style={{ backgroundColor: "var(--ps-canvas)" }}>
       {/* 1. Full-Page Editorial Hero */}
-      <section className="relative min-h-[100svh] w-full overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={HERO_IMAGE}
-          alt="Wedding celebration captured by Purusharth Studio"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
+      <section
+        className="relative min-h-[100svh] w-full overflow-hidden"
+        style={{ backgroundColor: "var(--ps-lightbox-bg)" }}
+      >
+        {heroCover && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={heroCover}
+            alt="Public celebration gallery by Purusharth Studio"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+        )}
         <div
           aria-hidden="true"
           className="absolute inset-0"
           style={{
-            background:
-              "linear-gradient(to bottom, rgba(26,22,21,0.34) 0%, rgba(26,22,21,0.22) 45%, rgba(26,22,21,0.86) 100%)",
+            background: heroCover
+              ? "linear-gradient(to bottom, rgba(26,22,21,0.34) 0%, rgba(26,22,21,0.22) 45%, rgba(26,22,21,0.88) 100%)"
+              : "radial-gradient(circle at 75% 25%, rgba(140,88,81,0.26) 0%, rgba(26,22,21,0) 58%), linear-gradient(160deg, #1A1615 0%, #26201E 65%, #1A1615 100%)",
           }}
         />
-        {/* Smooth bottom bleed into Canvas Ivory */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
@@ -225,28 +78,28 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
 
         <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-6 pb-24 pt-28 md:pb-28">
           <div className="max-w-2xl space-y-5">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#F8F6F1]/80">
+            <p className="ps-reveal text-xs font-medium uppercase tracking-[0.22em] text-[#F8F6F1]/82">
               PURUSHARTH STUDIO · RAJKOT
             </p>
-            <h1 className="font-display text-5xl leading-[1.03] tracking-tight text-[#F8F6F1] sm:text-6xl lg:text-7xl">
+            <h1 className="ps-reveal ps-reveal-delay-1 font-display text-5xl leading-[1.02] tracking-tight text-[#F8F6F1] sm:text-6xl lg:text-7xl">
               Stories kept for generations.
             </h1>
-            <p className="max-w-lg text-base leading-relaxed text-[#F8F6F1]/86 sm:text-lg">
-              Wedding photography, cinematic films, and private client galleries crafted by Purusharth Studio.
+            <p className="ps-reveal ps-reveal-delay-2 max-w-lg text-base leading-relaxed text-[#F8F6F1]/86 sm:text-lg">
+              Wedding photography, films, and private client galleries crafted by Purusharth Studio.
             </p>
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
-              <SignInButton mode="redirect">
+            <div className="ps-reveal ps-reveal-delay-3 flex flex-wrap items-center gap-3.5 pt-2">
+              <SignInTrigger>
                 <button
                   type="button"
-                  className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-7 py-3 text-sm font-medium text-white transition hover:bg-[#73453E]"
+                  className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-7 py-3 text-sm font-medium text-white transition duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#73453E] active:scale-[0.98]"
                   style={{ backgroundColor: "var(--ps-primary)" }}
                 >
                   Open your private gallery
                 </button>
-              </SignInButton>
+              </SignInTrigger>
               <a
                 href="#portfolio"
-                className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full border border-[#F8F6F1]/50 bg-[#1A1615]/25 px-6 py-3 text-sm font-medium text-[#F8F6F1] backdrop-blur-sm transition hover:bg-[#1A1615]/45"
+                className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full border border-[#F8F6F1]/50 bg-[#1A1615]/25 px-6 py-3 text-sm font-medium text-[#F8F6F1] backdrop-blur-sm transition duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#1A1615]/45 active:scale-[0.98]"
               >
                 Explore portfolio
               </a>
@@ -255,45 +108,15 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
         </div>
       </section>
 
-      {/* 2. Signature Stories / Highlights Strip */}
-      <section aria-label="Signature Stories" className="mx-auto max-w-6xl px-6 pt-12 pb-6">
-        <div className="flex snap-x snap-mandatory items-start gap-5 overflow-x-auto pb-2 md:grid md:grid-cols-8 md:gap-4 md:overflow-visible md:pb-0">
-          {HIGHLIGHTS.map((item) => (
-            <a
-              key={item.label}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex min-h-[44px] shrink-0 snap-start flex-col items-center gap-2.5 text-center"
-            >
-              <span className="block h-[74px] w-[74px] rounded-full bg-[#FFFFFF] p-1 ring-1 ring-[#8C5851]/40 transition duration-300 group-hover:ring-[#8C5851]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.image}
-                  alt={item.label}
-                  className="h-full w-full rounded-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                />
-              </span>
-              <span
-                className="whitespace-nowrap text-xs font-medium transition group-hover:opacity-80"
-                style={{ color: "var(--ps-ink-secondary)" }}
-              >
-                {item.label}
-              </span>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. Selected Stories */}
-      <section id="portfolio" className="mx-auto max-w-6xl px-6 py-16 md:py-20">
+      {/* 2. Public Events Showcase (strictly DB rows where is_public = true) */}
+      <section id="portfolio" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
         <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1.5">
             <h2 className="font-display text-4xl tracking-tight md:text-5xl" style={{ color: "var(--ps-ink)" }}>
-              Selected Stories
+              Public Galleries
             </h2>
             <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
-              Browse featured celebrations below. Private client albums open after sign-in.
+              Events published by Purusharth Studio admins. Private client albums open after sign-in.
             </p>
           </div>
           <a
@@ -308,20 +131,20 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
           </a>
         </div>
 
-        {featured.length === 0 ? (
+        {events.length === 0 ? (
           <div
             className="flex flex-col items-start justify-between gap-5 rounded-3xl border p-8 sm:flex-row sm:items-center"
             style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
           >
             <div className="space-y-1.5">
               <h3 className="font-display text-2xl tracking-tight" style={{ color: "var(--ps-ink)" }}>
-                Featured galleries are being curated
+                No public galleries published yet
               </h3>
               <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
                 Have an invite or Event Code? Sign in to view your private celebration gallery.
               </p>
             </div>
-            <SignInButton mode="redirect">
+            <SignInTrigger>
               <button
                 type="button"
                 className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-6 py-3 text-sm font-medium text-white transition hover:bg-[#73453E]"
@@ -329,29 +152,31 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
               >
                 Sign in to your gallery
               </button>
-            </SignInButton>
+            </SignInTrigger>
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((event) => (
+            {events.map((event) => (
               <Link
                 key={event.id}
                 href={`/events/${event.id}`}
                 className="group relative block aspect-[4/5] min-h-[44px] overflow-hidden rounded-2xl"
-                style={{ backgroundColor: "var(--ps-surface-low)" }}
+                style={{ backgroundColor: "var(--ps-lightbox-bg)" }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={event.coverUrl}
-                  alt={event.title}
-                  className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
-                />
+                {event.coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={event.coverUrl}
+                    alt={event.title}
+                    className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                ) : null}
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 bottom-0 h-1/2"
                   style={{
                     background:
-                      "linear-gradient(to bottom, transparent 0%, rgba(26,22,21,0.34) 48%, rgba(26,22,21,0.84) 100%)",
+                      "linear-gradient(to bottom, transparent 0%, rgba(26,22,21,0.34) 48%, rgba(26,22,21,0.86) 100%)",
                   }}
                 />
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-6">
@@ -360,7 +185,8 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
                       {event.title}
                     </h3>
                     <p className="mt-1 text-xs text-[#F8F6F1]/78">
-                      {event.category} · {event.date}
+                      {event.category}
+                      {event.date ? ` · ${event.date}` : ""}
                     </p>
                   </div>
                   <ArrowUpRight className="h-5 w-5 shrink-0 text-[#F8F6F1]/80 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -371,160 +197,72 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
         )}
       </section>
 
-      {/* 4. Wedding Films Showcase */}
-      <section
-        id="films"
-        className="border-y"
-        style={{ borderColor: "var(--ps-border)", backgroundColor: "#F2EEE8" }}
-      >
-        <div className="mx-auto max-w-6xl px-6 py-20 md:py-24">
-          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="space-y-1.5">
-              <h2 className="font-display text-4xl tracking-tight md:text-5xl" style={{ color: "var(--ps-ink)" }}>
-                Wedding Films
-              </h2>
-              <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
-                Cinematic highlights, pre-wedding teasers, and family rituals filmed in 4K.
-              </p>
-            </div>
-            <a
-              href="https://www.youtube.com/@purusharth_studio"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] w-fit items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:opacity-75"
-              style={{ color: "var(--ps-primary)" }}
-            >
-              13.5K subscribers · 300+ films
-              <ArrowUpRight className="h-4 w-4" />
-            </a>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {WEDDING_FILMS.map((film) => (
-              <a
-                key={film.url}
-                href={film.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group block min-h-[44px]"
-              >
-                <div className="relative aspect-video overflow-hidden rounded-2xl bg-[#1A1615]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={film.thumbnail}
-                    alt={film.title}
-                    className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.03]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-[#1A1615]/25 transition duration-300 group-hover:bg-[#1A1615]/40"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-[#F8F6F1]/92 text-[#1A1615] shadow-md transition duration-300 group-hover:scale-105 group-hover:bg-[#FFFFFF]">
-                      <Play className="ml-0.5 h-4 w-4 fill-current" />
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <h3 className="font-display truncate text-xl tracking-tight" style={{ color: "var(--ps-ink)" }}>
-                    {film.title}
-                  </h3>
-                  <span
-                    className="whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
-                    style={{
-                      borderColor: "var(--ps-border-strong)",
-                      backgroundColor: "var(--ps-surface)",
-                      color: "var(--ps-ink-secondary)",
-                    }}
-                  >
-                    4K Film
-                  </span>
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Instagram Visual Mosaic / Recent Frames */}
-      <section id="frames" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
-        <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="space-y-1.5">
-            <h2 className="font-display text-4xl tracking-tight md:text-5xl" style={{ color: "var(--ps-ink)" }}>
-              Recent Frames
-            </h2>
-            <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
-              Daily celebrations, portraits, and behind-the-scenes stories from Instagram.
-            </p>
-          </div>
-          <a
-            href="https://www.instagram.com/purusharth_studio_/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] w-fit items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:opacity-75"
-            style={{ color: "var(--ps-primary)" }}
-          >
-            Follow @purusharth_studio_
-            <ArrowUpRight className="h-4 w-4" />
-          </a>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-          {PORTFOLIO_FRAMES.map((frame) => (
-            <a
-              key={frame.image}
-              href={frame.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative block aspect-[4/5] min-h-[44px] overflow-hidden rounded-2xl"
-              style={{ backgroundColor: "var(--ps-surface-low)" }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={frame.image}
-                alt={frame.alt}
-                className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.03]"
-              />
-            </a>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Studio Craft & Services */}
+      {/* 3. Studio Packages & Services (strictly DB rows from service_packages) */}
       <section
         id="services"
         className="border-y"
-        style={{ borderColor: "var(--ps-border)", backgroundColor: "#FFFFFF" }}
+        style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
       >
         <div className="mx-auto max-w-6xl px-6 py-20 md:py-24">
           <div className="mb-12 max-w-xl space-y-2">
             <h2 className="font-display text-4xl tracking-tight" style={{ color: "var(--ps-ink)" }}>
-              What we capture
+              Packages & Coverage
             </h2>
             <p className="text-sm leading-relaxed" style={{ color: "var(--ps-ink-secondary)" }}>
-              Directed by Dhaval Kakadiya, Purusharth Studio documents weddings, films, and family milestones with calm editorial craft.
+              Active studio packages served directly from the database. Reach out for custom multi-day quotes.
             </p>
           </div>
 
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map((item) => (
-              <div key={item.title} className="space-y-2 border-t pt-5" style={{ borderColor: "var(--ps-border-strong)" }}>
-                <h3 className="font-display text-xl tracking-tight" style={{ color: "var(--ps-ink)" }}>
-                  {item.title}
-                </h3>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--ps-ink-secondary)" }}>
-                  {item.detail}
-                </p>
-              </div>
-            ))}
-          </div>
+          {servicePackages.length === 0 ? (
+            <div
+              className="rounded-2xl border p-8 text-sm"
+              style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-canvas)", color: "var(--ps-ink-secondary)" }}
+            >
+              Studio packages will appear here once connected to the database.
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {servicePackages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className="flex flex-col justify-between gap-5 rounded-2xl border p-6"
+                  style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-canvas)" }}
+                >
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--ps-primary)" }}>
+                      {pkg.category}
+                    </p>
+                    <h3 className="font-display text-2xl tracking-tight" style={{ color: "var(--ps-ink)" }}>
+                      {pkg.name}
+                    </h3>
+                    <p className="text-sm leading-relaxed" style={{ color: "var(--ps-ink-secondary)" }}>
+                      {pkg.description}
+                    </p>
+                    {pkg.deliverables.length > 0 && (
+                      <ul className="space-y-1.5 pt-2 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>
+                        {pkg.deliverables.map((item) => (
+                          <li key={item}>• {item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <p className="ps-tabular border-t pt-4 text-lg font-semibold" style={{ borderColor: "var(--ps-border)", color: "var(--ps-ink)" }}>
+                    {formatInrFromPaise(pkg.basePricePaise)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 7. Rajkot Studio Visit & Private Gallery CTA */}
+      {/* 4. Rajkot Studio Visit & Private Gallery CTA */}
       <section id="visit" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
         <div className="grid gap-8 lg:grid-cols-2 lg:items-stretch">
-          <div className="flex flex-col justify-between gap-6 rounded-3xl border border-[#E5DFD8] bg-[#FFFFFF] p-8 sm:p-10">
+          <div
+            className="flex flex-col justify-between gap-6 rounded-3xl border p-8 sm:p-10"
+            style={{ borderColor: "var(--ps-border)", backgroundColor: "var(--ps-surface)" }}
+          >
             <div className="space-y-5">
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -571,16 +309,6 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
 
             <div className="flex flex-wrap gap-2.5 pt-2">
               <a
-                href="https://www.youtube.com/@purusharth_studio"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-[#E5DFD8] bg-[#F8F6F1] px-4 py-2 text-sm font-medium transition hover:opacity-80"
-                style={{ color: "var(--ps-ink)" }}
-              >
-                <Play className="h-4 w-4 text-[#8C5851]" />
-                YouTube
-              </a>
-              <a
                 href="https://www.instagram.com/purusharth_studio_/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -605,7 +333,7 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
 
           <div
             className="flex flex-col justify-between gap-6 rounded-3xl p-8 sm:p-10"
-            style={{ backgroundColor: "#1A1615", color: "#F8F6F1" }}
+            style={{ backgroundColor: "var(--ps-lightbox-bg)", color: "var(--ps-lightbox-ink)" }}
           >
             <div className="space-y-3">
               <h3 className="font-display text-3xl tracking-tight">Already invited to an event?</h3>
@@ -614,7 +342,7 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <SignInButton mode="redirect">
+              <SignInTrigger>
                 <button
                   type="button"
                   className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-6 py-3 text-sm font-medium text-white transition hover:bg-[#73453E]"
@@ -622,7 +350,7 @@ export function PublicLanding({ events }: { events: WebEvent[] }) {
                 >
                   Sign in to your gallery
                 </button>
-              </SignInButton>
+              </SignInTrigger>
               <Link
                 href="/sign-up"
                 className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-4 py-2 text-sm text-[#F8F6F1]/82 transition hover:text-white"

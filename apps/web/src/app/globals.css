@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 :root {
+  /* Palette tokens aligned with packages/tokens/src/index.ts */
   --ps-canvas: #F8F6F1;
   --ps-surface: #FFFFFF;
   --ps-surface-low: #F2EEE8;
+  --ps-surface-high: #EAE5DE;
   --ps-ink: #1A1615;
   --ps-ink-secondary: #6E6561;
   --ps-ink-muted: #9A908B;
@@ -12,20 +14,36 @@
   --ps-primary: #8C5851;
   --ps-primary-hover: #73453E;
   --ps-primary-soft: #FAF0ED;
+  --ps-on-primary: #FFFFFF;
+  --ps-dusty-clay: #B6988F;
+  --ps-deep-oxblood: #500103;
   --ps-success: #2E5240;
   --ps-success-bg: #EDF3F0;
   --ps-warning: #8C621C;
   --ps-warning-bg: #FAF3E6;
   --ps-danger: #7A1F28;
   --ps-danger-bg: #FBECEE;
-  --ps-display: var(--font-instrument), var(--font-gujarati), serif;
+
+  /* Dark Lightbox (Espresso Charcoal, never pure #000000) */
+  --ps-lightbox-bg: #1A1615;
+  --ps-lightbox-surface: #262120;
+  --ps-lightbox-border: rgba(248, 246, 241, 0.14);
+  --ps-lightbox-ink: #F8F6F1;
+  --ps-lightbox-ink-muted: rgba(248, 246, 241, 0.72);
+
+  /* Default typography theme: modern-studio (bricolage) */
+  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
   --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
+
+  /* Editorial motion curve */
+  --ps-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [data-theme="dark"] {
   --ps-canvas: #1A1615;
   --ps-surface: #241F1E;
   --ps-surface-low: #2E2826;
+  --ps-surface-high: #38312F;
   --ps-ink: #F8F6F1;
   --ps-ink-secondary: #C8BFB9;
   --ps-ink-muted: #998E88;
@@ -34,10 +52,18 @@
   --ps-primary: #B87C73;
   --ps-primary-hover: #C98E85;
   --ps-primary-soft: #352623;
+  --ps-on-primary: #1A1615;
+  --ps-deep-oxblood: #F3B8B2;
+  --ps-success: #7BC49D;
+  --ps-success-bg: #1E2E26;
+  --ps-warning: #E6B86C;
+  --ps-warning-bg: #302719;
+  --ps-danger: #E88B95;
+  --ps-danger-bg: #341D20;
 }
 
 [data-font="bricolage"] {
-  --ps-display: var(--font-instrument), var(--font-gujarati), serif;
+  --ps-display: var(--font-bricolage), var(--font-gujarati), sans-serif;
   --ps-body: var(--font-dm-sans), var(--font-gujarati), sans-serif;
 }
 
@@ -62,6 +88,17 @@ body {
   color: var(--ps-ink);
   font-family: var(--ps-body);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--ps-primary);
+  color: #F8F6F1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ps-primary);
+  outline-offset: 2px;
 }
 
 .font-display {
@@ -72,15 +109,54 @@ body {
   font-family: var(--ps-body);
 }
 
+.ps-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ps-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ps-reveal {
+  animation: ps-reveal 0.65s var(--ps-ease-out) both;
+}
+
+.ps-reveal-delay-1 {
+  animation-delay: 90ms;
+}
+
+.ps-reveal-delay-2 {
+  animation-delay: 180ms;
+}
+
+.ps-reveal-delay-3 {
+  animation-delay: 260ms;
+}
+
 @keyframes ps-shimmer {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 0.9; }
 }
 
 .ps-shimmer {
-  animation: ps-shimmer 1.5s ease-in-out infinite;
+  animation: ps-shimmer 1.5s var(--ps-ease-out) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ps-shimmer { animation: none; }
+  .ps-reveal,
+  .ps-reveal-delay-1,
+  .ps-reveal-delay-2,
+  .ps-reveal-delay-3,
+  .ps-shimmer {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }

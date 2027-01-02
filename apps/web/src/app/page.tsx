@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
+import { useSupabaseAuth } from "@/components/auth-provider";
 import { eventCodeSchema } from "@purusharth/shared";
 import { Check, Grid2X2, List, Lock, QrCode, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
@@ -12,13 +12,13 @@ import { useStudioStore, WebEvent } from "@/components/studio-store";
 const CATEGORIES = ["All", "Wedding", "Engagement", "Kanku Pagla"];
 
 export default function HomePage() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const { events, joinEventByCode } = useStudioStore();
+  const { isLoaded, isSignedIn } = useSupabaseAuth();
+  const { events, servicePackages, joinEventByCode } = useStudioStore();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [joinOpen, setJoinOpen] = useState(false);
-  const [codeInput, setCodeInput] = useState("KANKU9");
+  const [codeInput, setCodeInput] = useState("");
   const [joinError, setJoinError] = useState("");
   const [joinToast, setJoinToast] = useState("");
   const [qrEvent, setQrEvent] = useState<WebEvent | null>(null);
@@ -56,19 +56,19 @@ export default function HomePage() {
   }
 
   if (!isSignedIn) {
-    return <PublicLanding events={publicEvents} />;
+    return <PublicLanding events={publicEvents} servicePackages={servicePackages} />;
   }
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = eventCodeSchema.safeParse(codeInput);
     if (!parsed.success) {
-      setJoinError(parsed.error.issues[0]?.message ?? "Enter a valid 4–8 character Event Code (e.g. KANKU9).");
+      setJoinError(parsed.error.issues[0]?.message ?? "Enter a valid 6–10 character Event Code.");
       return;
     }
     const joined = joinEventByCode(parsed.data);
     if (!joined) {
-      setJoinError("Enter a valid 4–8 character Event Code (e.g. KANKU9).");
+      setJoinError("No event found for that Event Code in the database.");
       return;
     }
     setJoinError("");
@@ -102,14 +102,16 @@ export default function HomePage() {
               <QrCode className="h-4 w-4" style={{ color: "var(--ps-primary)" }} />
               Join with Code
             </button>
-            <Link
-              href="/events/vidhi-raj?tab=matches"
-              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-              style={{ backgroundColor: "var(--ps-primary)" }}
-            >
-              <Sparkles className="h-4 w-4" />
-              Find My Photos
-            </Link>
+            {events[0] && (
+              <Link
+                href={`/events/${events[0].id}?tab=matches`}
+                className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+                style={{ backgroundColor: "var(--ps-primary)" }}
+              >
+                <Sparkles className="h-4 w-4" />
+                Find My Photos
+              </Link>
+            )}
           </div>
         )}
       </div>
@@ -355,17 +357,6 @@ export default function HomePage() {
               <label htmlFor="join-code-input" className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--ps-ink-secondary)" }}>
                 Event Code
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setCodeInput("KANKU9");
-                  setJoinError("");
-                }}
-                className="text-xs font-semibold"
-                style={{ color: "var(--ps-primary)" }}
-              >
-                Sample: KANKU9
-              </button>
             </div>
             <input
               id="join-code-input"
@@ -374,7 +365,7 @@ export default function HomePage() {
                 setCodeInput(e.target.value.toUpperCase());
                 if (joinError) setJoinError("");
               }}
-              placeholder="OXSUB0"
+              placeholder="EVENTCODE"
               className="w-full rounded-xl border px-4 py-3 font-mono text-lg font-bold tracking-[0.26em] outline-none"
               style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
             />

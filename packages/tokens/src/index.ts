@@ -34,6 +34,53 @@ export const colors = {
   lightboxBorder: "rgba(248, 246, 241, 0.14)",
   lightboxInk: "#F8F6F1",
   lightboxInkMuted: "rgba(248, 246, 241, 0.72)",
+
+  // Semantic foregrounds & form states
+  onPrimary: "#FFFFFF",
+  placeholder: "#9A908B",
+  onDarkAccent: "#FFDAD5",
+} as const;
+
+export const darkColors = {
+  // Surfaces (Espresso Charcoal, never pure #000000)
+  canvas: "#1A1615",
+  surface: "#241F1E",
+  surfaceLow: "#2E2826",
+  surfaceHigh: "#38312F",
+
+  // Ink & Borders
+  ink: "#F8F6F1",
+  inkSecondary: "#C8BFB9",
+  inkMuted: "#998E88",
+  border: "#3D3532",
+  borderStrong: "#524642",
+
+  // Brand
+  primary: "#B87C73",
+  primaryHover: "#C98E85",
+  primarySoft: "#352623",
+  dustyClay: "#B6988F",
+  deepOxblood: "#F3B8B2",
+
+  // Semantic
+  success: "#7BC49D",
+  successBg: "#1E2E26",
+  warning: "#E6B86C",
+  warningBg: "#302719",
+  danger: "#E88B95",
+  dangerBg: "#341D20",
+
+  // Dark Lightbox
+  lightboxBg: colors.lightboxBg,
+  lightboxSurface: colors.lightboxSurface,
+  lightboxBorder: colors.lightboxBorder,
+  lightboxInk: colors.lightboxInk,
+  lightboxInkMuted: colors.lightboxInkMuted,
+
+  // Semantic foregrounds & form states
+  onPrimary: "#1A1615",
+  placeholder: "#998E88",
+  onDarkAccent: colors.primaryFixed,
 } as const;
 
 export const radius = {
@@ -93,7 +140,7 @@ export interface TypographyTheme {
   vibe: string;
 }
 
-export const DEFAULT_TYPOGRAPHY_THEME_ID: TypographyThemeId = "quiet-luxury";
+export const DEFAULT_TYPOGRAPHY_THEME_ID: TypographyThemeId = "modern-studio";
 
 export const typographyThemes: readonly TypographyTheme[] = [
   {

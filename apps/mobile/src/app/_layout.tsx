@@ -1,5 +1,3 @@
-import { ClerkProvider } from '@clerk/expo';
-import { tokenCache } from '@clerk/expo/token-cache';
 import {
   BricolageGrotesque_400Regular,
   BricolageGrotesque_600SemiBold,
@@ -43,18 +41,11 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SupabaseAuthProvider } from '@/context/auth-context';
 import { StudioProvider } from '@/context/studio-context';
 import { useTheme } from '@/hooks/use-theme';
 
 SplashScreen.preventAutoHideAsync();
-
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
-
-if (!publishableKey) {
-  throw new Error(
-    'Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY. Add it to apps/mobile/.env to enable Clerk.'
-  );
-}
 
 function StatusBarController() {
   const { isDark } = useTheme();
@@ -107,12 +98,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+        <SupabaseAuthProvider>
           <StudioProvider>
             <StatusBarController />
             <Slot />
           </StudioProvider>
-        </ClerkProvider>
+        </SupabaseAuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

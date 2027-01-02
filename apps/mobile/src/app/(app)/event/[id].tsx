@@ -1,7 +1,8 @@
-import { useAuth } from '@clerk/expo';
+import { useSupabaseAuth } from '@/context/auth-context';
 import { Ionicons } from '@expo/vector-icons';
 import { canManageParticipants } from '@purusharth/shared';
 import { File } from 'expo-file-system';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,6 +10,7 @@ import { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +18,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LiquidGlassSurface } from '@/components/liquid-glass';
@@ -43,7 +46,7 @@ export default function EventGalleryScreen() {
 }
 
 function EventGalleryContent({ event }: { event: StudioEvent }) {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSupabaseAuth();
   const { colors, fonts } = useTheme();
   const {
     photos,
@@ -230,7 +233,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               paddingVertical: 14,
               borderRadius: 999,
             }}>
-            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14.5, color: '#FFFFFF' }}>
+            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14.5, color: colors.onPrimary }}>
               Sign In to Unlock
             </Text>
           </Pressable>
@@ -255,7 +258,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                 <Ionicons name="arrow-back" size={22} color={colors.ink} />
               </Pressable>
 
-              <Image source={{ uri: event.avatarUrl }} style={styles.avatar} contentFit="cover" />
+              <Image source={{ uri: event.avatarUrl }} style={[styles.avatar, { backgroundColor: colors.surfaceHigh }]} contentFit="cover" />
 
               <View style={styles.headerMeta}>
                 <Text
@@ -331,10 +334,10 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     justifyContent: 'space-between',
                   }}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFFFFF' }}>
+                    <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 22, color: colors.lightboxInk }}>
                       {event.title}
                     </Text>
-                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(248,246,241,0.85)' }}>
+                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.lightboxInkMuted }}>
                       {event.date} · {eventPhotos.length} {eventPhotos.length === 1 ? 'Photo' : 'Photos'}
                     </Text>
                   </View>
@@ -398,8 +401,8 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     <Ionicons name="person-outline" size={20} color={colors.inkMuted} />
                   </View>
                 )}
-                <View style={[styles.faceMiniBadge, { backgroundColor: colors.primary }]}>
-                  <Ionicons name="sparkles" size={10} color="#FFFFFF" />
+                <View style={[styles.faceMiniBadge, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
+                  <Ionicons name="sparkles" size={10} color={colors.onPrimary} />
                 </View>
               </View>
               <View style={styles.faceInfo}>
@@ -408,7 +411,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     Photos of You
                   </Text>
                   <View style={[styles.matchedPill, { backgroundColor: colors.primary }]}>
-                    <Text style={[styles.matchedPillText, { fontFamily: fonts.bodySemiBold }]}>
+                    <Text style={[styles.matchedPillText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                       {event.matchedCount} MATCHED
                     </Text>
                   </View>
@@ -582,20 +585,26 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                               borderWidth: 1,
                               borderColor: 'rgba(255,255,255,0.4)',
                             }}>
-                            <Ionicons name="play" size={16} color="#FFFFFF" style={{ marginLeft: 2 }} />
+                            <Ionicons name="play" size={16} color={colors.lightboxInk} style={{ marginLeft: 2 }} />
                           </View>
                         )}
                         {selectMode ? (
                           <View
                             style={[
                               styles.selectCircle,
-                              isSelected && { backgroundColor: colors.primary, borderColor: '#FFFFFF' },
+                              { borderColor: colors.lightboxInk },
+                              isSelected && { backgroundColor: colors.primary, borderColor: colors.onPrimary },
                             ]}>
-                            {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                            {isSelected && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
                           </View>
                         ) : isSignedIn ? (
                           <Pressable
-                            onPress={() => toggleFavourite(photo.id)}
+                            onPress={() => {
+                              if (Platform.OS !== 'web') {
+                                void Haptics.selectionAsync();
+                              }
+                              toggleFavourite(photo.id);
+                            }}
                             style={[
                               styles.heartBtn,
                               isFav && { backgroundColor: 'rgba(140, 88, 81, 0.9)' },
@@ -603,7 +612,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                             <Ionicons
                               name={isFav ? 'heart' : 'heart-outline'}
                               size={14}
-                              color="#FFFFFF"
+                              color={colors.lightboxInk}
                             />
                           </Pressable>
                         ) : null}
@@ -620,6 +629,10 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
 
         {/* Bulk Action Bar in Multi-Select Mode */}
         {selectMode && selectedIds.length > 0 && (
+          <Animated.View
+            entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
+            exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)}
+            style={styles.bulkBarWrap}>
           <LiquidGlassSurface
             tone="dark"
             intensity={75}
@@ -627,7 +640,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
               styles.bulkBar,
               Shadows.floatingNav,
             ]}>
-            <Text style={[styles.bulkCount, { fontFamily: fonts.bodySemiBold }]}>
+            <Text style={[styles.bulkCount, { fontFamily: fonts.bodySemiBold, color: colors.lightboxInk }]}>
               {selectedIds.length} selected
             </Text>
             <View style={styles.bulkActions}>
@@ -636,22 +649,28 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   bulkFavourite(selectedIds);
                   setSelectMode(false);
                   setSelectedIds([]);
+                  if (Platform.OS !== 'web') {
+                    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  }
                   Alert.alert('Saved', 'Added selected photos to Favourites.');
                 }}
                 style={styles.bulkBtn}>
-                <Ionicons name="heart" size={16} color="#F2A69D" />
-                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium }]}>Favourite</Text>
+                <Ionicons name="heart" size={16} color={colors.onDarkAccent} />
+                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: colors.lightboxInk }]}>Favourite</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
                   bulkAlbumPick(selectedIds);
                   setSelectMode(false);
                   setSelectedIds([]);
+                  if (Platform.OS !== 'web') {
+                    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  }
                   Alert.alert('Album Picks', 'Selected photos marked as Album Picks.');
                 }}
                 style={styles.bulkBtn}>
-                <Ionicons name="albums" size={16} color="#F8F6F1" />
-                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium }]}>Album Pick</Text>
+                <Ionicons name="albums" size={16} color={colors.lightboxInk} />
+                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: colors.lightboxInk }]}>Album Pick</Text>
               </Pressable>
               <Pressable
                 disabled={savingBulk}
@@ -663,6 +682,9 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     if (res.status === 'saved') {
                       setSelectMode(false);
                       setSelectedIds([]);
+                      if (Platform.OS !== 'web') {
+                        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      }
                       Alert.alert('Saved to Photos', res.message);
                     } else if (res.status === 'permission-denied') {
                       Alert.alert('Permission Required', res.message);
@@ -676,8 +698,8 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   }
                 }}
                 style={styles.bulkBtn}>
-                <Ionicons name="download-outline" size={16} color="#F8F6F1" />
-                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium }]}>
+                <Ionicons name="download-outline" size={16} color={colors.lightboxInk} />
+                <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: colors.lightboxInk }]}>
                   {savingBulk ? 'Saving...' : 'Save'}
                 </Text>
               </Pressable>
@@ -685,28 +707,34 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                 <Pressable
                   onPress={() => setDeleteConfirmOpen(true)}
                   style={styles.bulkBtn}>
-                  <Ionicons name="trash-outline" size={16} color="#F2A69D" />
-                  <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: '#F2A69D' }]}>
+                  <Ionicons name="trash-outline" size={16} color={colors.onDarkAccent} />
+                  <Text style={[styles.bulkBtnText, { fontFamily: fonts.bodyMedium, color: colors.onDarkAccent }]}>
                     Delete
                   </Text>
                 </Pressable>
               )}
             </View>
           </LiquidGlassSurface>
+          </Animated.View>
         )}
 
         {/* Upload FAB (signed-in only) */}
         {isSignedIn && !selectMode && (event.allowGuestUploads || isEventAdmin) && (
           <Pressable
             accessibilityLabel="Upload photos"
-            onPress={() => setUploadOpen(true)}
+            onPress={() => {
+              if (Platform.OS !== 'web') {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }
+              setUploadOpen(true);
+            }}
             style={({ pressed }) => [
               styles.fab,
               Shadows.fab,
               { backgroundColor: colors.primary },
-              pressed && { transform: [{ scale: 0.95 }] },
+              pressed && { transform: [{ scale: 0.94 }] },
             ]}>
-            <Ionicons name="cloud-upload-outline" size={22} color="#FFFFFF" />
+            <Ionicons name="cloud-upload-outline" size={22} color={colors.onPrimary} />
           </Pressable>
         )}
       </View>
@@ -789,7 +817,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                 <Text
                   style={[
                     styles.catChipText,
-                    { color: uploadCategory === '' ? '#FFFFFF' : colors.ink, fontFamily: fonts.bodyMedium },
+                    { color: uploadCategory === '' ? colors.onPrimary : colors.ink, fontFamily: fonts.bodyMedium },
                   ]}>
                   No Tag
                 </Text>
@@ -808,7 +836,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                     style={[
                       styles.catChipText,
                       {
-                        color: uploadCategory === cat ? '#FFFFFF' : colors.ink,
+                        color: uploadCategory === cat ? colors.onPrimary : colors.ink,
                         fontFamily: fonts.bodyMedium,
                       },
                     ]}>
@@ -821,7 +849,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
             <Pressable
               onPress={handleUploadSubmit}
               style={[styles.uploadBtn, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.uploadBtnText, { fontFamily: fonts.bodySemiBold }]}>
+              <Text style={[styles.uploadBtnText, { fontFamily: fonts.bodySemiBold, color: colors.onPrimary }]}>
                 Upload
               </Text>
             </Pressable>
@@ -883,12 +911,12 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                         <Pressable
                           onPress={() => approvePhoto(item.id)}
                           style={{ backgroundColor: colors.success, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
-                          <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Approve</Text>
+                          <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Approve</Text>
                         </Pressable>
                         <Pressable
                           onPress={() => rejectPhoto(item.id, 'Declined by Event Admin')}
                           style={{ backgroundColor: colors.danger, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
-                          <Text style={{ color: '#FFFFFF', fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Reject</Text>
+                          <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>Reject</Text>
                         </Pressable>
                       </View>
                     )}
@@ -938,7 +966,7 @@ function EventGalleryContent({ event }: { event: StudioEvent }) {
                   void bulkDeletePhotos(ids);
                 }}
                 style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.bodySemiBold, color: '#FFFFFF' }}>Delete Forever</Text>
+                <Text style={{ fontFamily: fonts.bodySemiBold, color: colors.onPrimary }}>Delete Forever</Text>
               </Pressable>
             </View>
           </View>
@@ -961,7 +989,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backBtn: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#EAE5DE' },
+  avatar: { width: 36, height: 36, borderRadius: 18 },
   headerMeta: { flex: 1, marginLeft: 4 },
   title: { fontSize: 20, letterSpacing: -0.3, lineHeight: 23 },
   subtitle: { fontSize: 11.5 },
@@ -986,13 +1014,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#FFFFFF',
   },
   faceInfo: { flex: 1, gap: 2 },
   faceTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   faceTitle: { fontSize: 15 },
   matchedPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  matchedPillText: { color: '#FFFFFF', fontSize: 9.5, letterSpacing: 0.7 },
+  matchedPillText: { fontSize: 9.5, letterSpacing: 0.7 },
   faceSub: { fontSize: 12.5 },
   chipsRow: { gap: 8, paddingRight: 8 },
   chip: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
@@ -1006,7 +1033,7 @@ const styles = StyleSheet.create({
   groupTitle: { fontSize: 20, letterSpacing: -0.2 },
   groupCount: { fontSize: 10.5, letterSpacing: 1.1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  tile: { width: '32.5%', aspectRatio: 1, borderRadius: 4, overflow: 'hidden', backgroundColor: '#EAE5DE' },
+  tile: { width: '32.5%', aspectRatio: 1, borderRadius: 4, overflow: 'hidden' },
   tileImg: { width: '100%', height: '100%' },
   heartBtn: {
     position: 'absolute',
@@ -1027,17 +1054,18 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
     backgroundColor: 'rgba(26, 22, 21, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   footerWrap: { paddingTop: 12 },
-  bulkBar: {
+  bulkBarWrap: {
     position: 'absolute',
     bottom: 22,
     left: 16,
     right: 16,
+  },
+  bulkBar: {
     borderRadius: 999,
     paddingHorizontal: 18,
     paddingVertical: 12,
@@ -1045,10 +1073,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  bulkCount: { color: '#F8F6F1', fontSize: 13.5 },
+  bulkCount: { fontSize: 13.5 },
   bulkActions: { flexDirection: 'row', gap: 14 },
   bulkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  bulkBtnText: { color: '#F8F6F1', fontSize: 13.5 },
+  bulkBtnText: { fontSize: 13.5 },
   fab: {
     position: 'absolute',
     right: 18,
@@ -1097,5 +1125,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-  uploadBtnText: { color: '#FFFFFF', fontSize: 15 },
+  uploadBtnText: { fontSize: 15 },
 });

@@ -15,6 +15,7 @@
     "verify": "npm run typecheck && npm run lint --workspace=apps/web && npm run test"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "supabase": "^3.8.0"
   }
 }

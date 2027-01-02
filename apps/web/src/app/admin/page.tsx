@@ -1,7 +1,8 @@
 "use client";
 
-import { SignInButton, useAuth } from "@clerk/nextjs";
+import { SignInTrigger, useSupabaseAuth } from "@/components/auth-provider";
 import {
+  canManagePoliciesAndQuotas,
   formatIsoDateLabel,
   getLifecycleBadgeLabels,
   rejectPhotoSchema,
@@ -15,7 +16,7 @@ import { EventAccessRole, type ModerationStatus, normalizeToFourRole, useStudioS
 type AdminTab = "overview" | "approvals" | "events" | "uploads" | "users" | "audit";
 
 export default function StudioAdminPage() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useSupabaseAuth();
   const {
     events,
     photos,
@@ -46,7 +47,7 @@ export default function StudioAdminPage() {
   const [evCategory, setEvCategory] = useState("Wedding");
   const [evPublic, setEvPublic] = useState(false);
 
-  const [upEventId, setUpEventId] = useState("vidhi-raj");
+  const [upEventId, setUpEventId] = useState("");
   const [upCaption, setUpCaption] = useState("");
   const [upCategory, setUpCategory] = useState("Wedding");
   const [uploading, setUploading] = useState(false);
@@ -157,7 +158,7 @@ export default function StudioAdminPage() {
         <p className="text-sm" style={{ color: "var(--ps-ink-secondary)" }}>
           Sign in with an Owner or Staff account to moderate uploads and manage galleries.
         </p>
-        <SignInButton mode="redirect">
+        <SignInTrigger>
           <button
             type="button"
             className="rounded-full px-6 py-2.5 text-sm font-semibold text-white"
@@ -165,7 +166,7 @@ export default function StudioAdminPage() {
           >
             Sign In
           </button>
-        </SignInButton>
+        </SignInTrigger>
       </div>
     );
   }
@@ -924,12 +925,13 @@ export default function StudioAdminPage() {
                       <select
                         aria-label={`Role for ${u.name}`}
                         value={roleLabel}
+                        disabled={!canManagePoliciesAndQuotas(actorRole)}
                         onChange={(e) => {
                           changeRole(u.id, e.target.value as EventAccessRole);
                           setModToast(`Updated ${u.name} to ${e.target.value}.`);
                           setTimeout(() => setModToast(""), 3000);
                         }}
-                        className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                        className="rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-60"
                         style={{ backgroundColor: "var(--ps-canvas)", borderColor: "var(--ps-border-strong)" }}
                       >
                         <option value="Guest">Guest</option>
@@ -937,7 +939,7 @@ export default function StudioAdminPage() {
                         <option value="Studio Staff">Studio Staff</option>
                         <option value="Studio Admin">Studio Admin</option>
                       </select>
-                      <span className="text-xs font-semibold" style={{ color: warn ? "var(--ps-warning, #8C621C)" : "var(--ps-ink-secondary)" }}>
+                      <span className="ps-tabular text-xs font-semibold" style={{ color: warn ? "var(--ps-warning, #8C621C)" : "var(--ps-ink-secondary)" }}>
                         {(u.usedMb / 1024).toFixed(1)} GB / {u.quotaMb ? `${Math.round(u.quotaMb / 1024)} GB` : "Unlimited"}
                       </span>
                     </div>
@@ -945,7 +947,7 @@ export default function StudioAdminPage() {
                   <div className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "var(--ps-surface-low)" }}>
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: warn ? "var(--ps-warning, #8C621C)" : "var(--ps-primary)" }} />
                   </div>
-                  {actorRole === "Studio Admin" && (
+                  {canManagePoliciesAndQuotas(actorRole) && (
                     <div className="flex gap-2">
                       {[
                         { label: "2 GB", mb: 2048 },
@@ -1017,10 +1019,10 @@ export default function StudioAdminPage() {
                 <tbody>
                   {filteredAuditLogs.map((l) => (
                     <tr key={l.id} className="border-b last:border-0" style={{ borderColor: "var(--ps-border)" }}>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold" style={{ color: "var(--ps-primary)" }}>{l.action}</td>
-                      <td className="px-4 py-3">{l.summary}</td>
-                      <td className="px-4 py-3 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>{l.actor}</td>
-                      <td className="px-4 py-3 text-xs" style={{ color: "var(--ps-ink-muted)" }}>{l.createdAt}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold" style={{ color: "var(--ps-primary)" }}>{l.action}</td>
+                      <td className="min-w-[200px] break-words px-4 py-3">{l.summary}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs" style={{ color: "var(--ps-ink-secondary)" }}>{l.actor}</td>
+                      <td className="ps-tabular whitespace-nowrap px-4 py-3 text-xs" style={{ color: "var(--ps-ink-muted)" }}>{l.createdAt}</td>
                     </tr>
                   ))}
                 </tbody>
