@@ -15,6 +15,7 @@ import {
   Download,
   Heart,
   Lock,
+  Play,
   QrCode,
   Settings,
   Share2,
@@ -752,6 +753,16 @@ function EventDetailContent() {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photo.url} alt={photo.caption} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                      {photo.mediaType === "video" && (
+                        <span
+                          aria-label="Video reel"
+                          className="absolute inset-0 flex items-center justify-center bg-[#1A1615]/20 transition group-hover:bg-[#1A1615]/35"
+                        >
+                          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F8F6F1]/90 text-[#1A1615] shadow-md">
+                            <Play className="ml-0.5 h-4 w-4 fill-current" />
+                          </span>
+                        </span>
+                      )}
                       {isPick && (
                         <span
                           className="absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white"
@@ -928,8 +939,19 @@ function EventDetailContent() {
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={activePhoto.url} alt={activePhoto.caption} className="max-h-[76vh] max-w-full rounded-xl object-contain" />
+            {activePhoto.mediaType === "video" ? (
+              <video
+                src={activePhoto.originalUrl || activePhoto.url}
+                poster={activePhoto.previewUrl}
+                controls
+                playsInline
+                autoPlay
+                className="max-h-[76vh] max-w-full rounded-xl bg-[#1A1615]"
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={activePhoto.url} alt={activePhoto.caption} className="max-h-[76vh] max-w-full rounded-xl object-contain" />
+            )}
             <button
               type="button"
               onClick={() => setLightboxIdx((lightboxIdx + 1) % visiblePhotos.length)}

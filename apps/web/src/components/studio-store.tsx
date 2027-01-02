@@ -64,6 +64,8 @@ export type WebPhoto = {
   id: string;
   eventId: string;
   url: string;
+  mediaType?: "photo" | "video";
+  mimeType?: string;
   blobStorageKey?: string;
   previewUrl?: string;
   originalUrl?: string;
@@ -384,22 +386,29 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           ]);
           if (alive) {
             if (dbPackages) setServicePackages(dbPackages);
-            const mappedMedia: WebPhoto[] = (dbMedia ?? []).map((m) => ({
-              id: m.id,
-              eventId: m.event_id,
-              url: m.external_url || buildMediaUrl(m.object_key) || buildMediaUrl(m.thumb_key),
-              previewUrl: buildMediaUrl(m.thumb_key) || undefined,
-              originalUrl: m.external_url || buildMediaUrl(m.object_key) || undefined,
-              caption: m.caption || "Untitled",
-              category: m.media_type === "video" ? "Video" : "Photo",
-              dateGroup: m.captured_at ? m.captured_at.slice(0, 10) : m.created_at.slice(0, 10),
-              moderationStatus: m.moderation_status,
-              rejectionReason: m.rejection_reason ?? undefined,
-              uploadedBy: m.uploaded_by ?? "",
-              countsTowardUserQuota: m.counts_toward_user_quota,
-              sizeBytes: Number(m.size_bytes ?? 0),
-              sizeMb: Number((Number(m.size_bytes ?? 0) / 1_000_000).toFixed(2)),
-            }));
+            const mappedMedia: WebPhoto[] = (dbMedia ?? []).map((m) => {
+              const isVideo = m.media_type === "video";
+              const thumbUrl = buildMediaUrl(m.thumb_key);
+              const originalUrl = m.external_url || buildMediaUrl(m.object_key) || thumbUrl;
+              return {
+                id: m.id,
+                eventId: m.event_id,
+                url: isVideo ? (thumbUrl || originalUrl) : originalUrl,
+                mediaType: m.media_type,
+                mimeType: m.mime_type ?? undefined,
+                previewUrl: thumbUrl || undefined,
+                originalUrl: originalUrl || undefined,
+                caption: m.caption || "Untitled",
+                category: isVideo ? "Video" : "Photo",
+                dateGroup: m.captured_at ? m.captured_at.slice(0, 10) : m.created_at.slice(0, 10),
+                moderationStatus: m.moderation_status,
+                rejectionReason: m.rejection_reason ?? undefined,
+                uploadedBy: m.uploaded_by ?? "",
+                countsTowardUserQuota: m.counts_toward_user_quota,
+                sizeBytes: Number(m.size_bytes ?? 0),
+                sizeMb: Number((Number(m.size_bytes ?? 0) / 1_000_000).toFixed(2)),
+              };
+            });
             if (dbMedia) setPhotos(mappedMedia);
             if (dbEvents) {
               const mediaById = new Map(mappedMedia.map((p) => [p.id, p]));
