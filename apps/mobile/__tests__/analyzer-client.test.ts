@@ -104,6 +104,8 @@ describe('Mobile Analyzer Integration Client', () => {
     expect(res.response.matched_photos_count).toBe(1);
     expect(res.photos).toHaveLength(1);
     expect(res.photos[0].caption).toBe('mandap.jpg (87% match)');
-    expect(res.photos[0].url).toContain('/media/events/vidhi-raj/mandap.jpg');
+    expect(res.photos[0].url).toBe(
+      'https://purusharth-studio.rahulpranami.in/events/vidhi-raj/mandap.jpg'
+    );
   });
 });

@@ -1,7 +1,10 @@
 import { File as ExpoFile } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import { API_BASE_URL } from '@/lib/api';
+export const R2_PUBLIC_BASE_URL = (
+  process.env.EXPO_PUBLIC_R2_PUBLIC_URL ||
+  'https://purusharth-studio.rahulpranami.in'
+).replace(/\/+$/, '');
 
 export function getAnalyzerBaseUrl(): string {
   return (process.env.EXPO_PUBLIC_ANALYZER_URL || '').replace(/\/+$/, '');
@@ -75,7 +78,7 @@ export function resolveR2MediaUrl(imageKey: string): string {
   }
   const cleanKey = trimmed.replace(/^\/+/, '');
   const encodedPath = cleanKey.split('/').map(encodeURIComponent).join('/');
-  return `${API_BASE_URL.replace(/\/+$/, '')}/media/${encodedPath}`;
+  return `${R2_PUBLIC_BASE_URL}/${encodedPath}`;
 }
 
 async function readErrorDetail(res: Response, fallback: string): Promise<string> {

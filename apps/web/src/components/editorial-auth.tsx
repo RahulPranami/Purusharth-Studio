@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const HERO_PHOTO =
-  "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-01.jpg";
+  "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-01.jpg";
 
 function GoogleIcon() {
   return (

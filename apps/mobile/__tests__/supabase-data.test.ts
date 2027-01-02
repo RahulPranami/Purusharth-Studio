@@ -84,7 +84,9 @@ describe('Mobile Supabase Data Layer', () => {
     expect(payload.events).toHaveLength(1);
     expect(payload.events[0].photoCount).toBe(1);
     expect(payload.events[0].title).toBe('Real Studio Test');
-    expect(payload.photos[0].url).toContain('/media/events/evt-real-1/mandap.jpg');
+    expect(payload.photos[0].url).toBe(
+      'https://purusharth-studio.rahulpranami.in/events/evt-real-1/mandap.jpg'
+    );
     expect(payload.favouriteIds).toEqual(['ph-real-1']);
   });
 

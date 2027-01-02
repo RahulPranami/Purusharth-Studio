@@ -192,7 +192,7 @@ const SEED_EVENTS: WebEvent[] = [
     category: "Wedding",
     photoCount: 162,
     accessLabel: "Full Access",
-    coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg",
+    coverUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg",
     matchedCount: 0,
     allowGuestUploads: false,
     destination: "Cloud R2",
@@ -206,7 +206,7 @@ const SEED_EVENTS: WebEvent[] = [
     category: "Reception",
     photoCount: 118,
     accessLabel: "Full Access",
-    coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg",
+    coverUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg",
     matchedCount: 0,
     allowGuestUploads: false,
     destination: "Cloud R2",
@@ -221,11 +221,11 @@ export const SEED_PHOTOS: WebPhoto[] = [
   { id: "p4", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBy5iGGynIfTxIjeQZZWwy7cB7SExia5SadJrScwKQxWzjVatSIMvPnQDb1C3BX0ONQHUNxKpz7BV6ADYIpombJ1ZUIaqRcIee2V6FnOL3wjPnuUpmu3fKMbo0U_CSbAXRQq-MyAm3s1uZWkMPZL09_g90GoCRG9zZnABZp3lVlUxeyResaK3cpR7jYNNP8zdNe3fdcsKQgwENHHgmRsGwvCMco9ZhXK51dEVTACUxF_sRPwLgZCFK0tJnF7rTC6Q", caption: "Heirloom Mehendi", category: "Highlights", dateGroup: "10 December 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.2 },
   { id: "p5", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuAsTED8jENfWMI1SJYFuBkMK0JWIaktKfRULEgKrJcviXZgSVgI5tXyU0r-kagf3FYTbpJD2gWsnUfAz8PxCjaBMrKWS_OUn0cgvpl6W7PotdHDZJsOkosmFJQKFUbSj4mcp_S8spcqYRR4GczM_mwxVgY6ZKi6Inqc7fFtkcN3IFM-INUpPNmt2lBUpgeIRbUsUKIGVmDtbS_KhPFzE6T8FMbflsjB4P3cCkObliJp-h9HE7ywlfWo6a3-s8DYgA", caption: "Family Blessings", category: "Wedding", dateGroup: "10 December 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
   { id: "p6", eventId: "parth-prashansha", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuDM4dhx9uF5cruFb1FIzoaEKT-x-4LU8Ws6vYUcNDbehtSdE4GX8G4OBR_0NSimS3JGE9bO4eet4_W-2Fs8MyX8Mx-20wk1iuyYoJfDIDqTJsz8ZIv-gpK_gXkXWbwxQ0oPnClVKnwDS_YHWzqKkF8zLgQUyICkZTCRvnDAzUhMp9i3pnFp9heQBn0R_jz7uwAXTBYUhu9lyXFrQ67QnpTTpd0CLbIqhcH5SS1-QlV4D7joeQ_s4uT-N0k3KKDoZw", caption: "Candlelit Pavilion", category: "Engagement", dateGroup: "22 November 2025", matchedFace: true, moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.0 },
-  { id: "pub-u1", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-01.jpg", caption: "Courtyard Portrait", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
-  { id: "pub-u2", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg", caption: "Golden Hour Walk", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
-  { id: "pub-u3", eventId: "udaipur-royal", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg", caption: "Twilight Celebration", category: "Highlights", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.7 },
-  { id: "pub-o1", eventId: "oberoi-soiree", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg", caption: "Evening Toast", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.6 },
-  { id: "pub-o2", eventId: "oberoi-soiree", url: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-02.jpg", caption: "First Dance", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
+  { id: "pub-u1", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-01.jpg", caption: "Courtyard Portrait", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.9 },
+  { id: "pub-u2", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg", caption: "Golden Hour Walk", category: "Wedding", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 5.1 },
+  { id: "pub-u3", eventId: "udaipur-royal", url: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg", caption: "Twilight Celebration", category: "Highlights", dateGroup: "14 October 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.7 },
+  { id: "pub-o1", eventId: "oberoi-soiree", url: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg", caption: "Evening Toast", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.6 },
+  { id: "pub-o2", eventId: "oberoi-soiree", url: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-02.jpg", caption: "First Dance", category: "Highlights", dateGroup: "29 September 2025", moderationStatus: "approved", uploadedBy: "Purusharth Studio", countsTowardUserQuota: false, sizeMb: 4.8 },
   { id: "pend-w1", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuC9zaZzImFvRcKy4vukHS2hmISC8dkJ5w8kC3DEXFyKAofG28TjBFEhmQmtXpApCDJEC3bLn8jlEVdwUFHdtLCUgY6maT_yy-iNnYcsbi0aV7tOLsdoOEU4Wm-uV_TsqocXkGdRYM_3R25oKtZYMznqy_luqv7JDfAZfGWmfJbKGp1wxU-VCdOnwl1M6lxneGHFGCE-PJmNsTSmgqSEL_jK7AgGVQot0u-Njqrx26HhY4g8_408SU_EcJYHTlOSOQ", caption: "Guest Candid · Baraat", category: "Wedding", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Jisha Shah (Guest)", countsTowardUserQuota: true, sizeMb: 6.4 },
   { id: "pend-w2", eventId: "vidhi-raj", url: "https://lh3.googleusercontent.com/aida-public/AB6AXuBMFJD7-BmLazFNtZAM5Qlw6KmVdYejcRUJpcSuTZKCsTkSTsCa-SHSwAmdghjQuymZRJfkc5U2v2D3qtySFRPnLN1d5pZsIohxdkIhCkjSTzoEIU4hSramIWkN_NtvrQdgZe0tg62eKXmBmwlt6hQ9wEsHhcChqLImmuY1kmljM1up6eMUCzCsJz_dbmWqAf-PFPZkSuKZU63zxMd9RZqfW58gLZwWvHCw1-8_9fZerb4OGEDNUGzHseKIQ_hgBg", caption: "Phone Shot · Flower Shower", category: "Highlights", dateGroup: "12 December 2025", moderationStatus: "pending", uploadedBy: "Rohan Mehta (Full Access)", countsTowardUserQuota: true, sizeMb: 5.2 },
 ];
@@ -253,7 +253,7 @@ const SEED_FAMILY_FACES: WebFamilyFace[] = [
     name: "Aanya Shah",
     relation: "PRIMARY",
     matchedPhotos: 28,
-    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-02.jpg",
+    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-02.jpg",
     autoMatch: true,
   },
   {
@@ -261,7 +261,7 @@ const SEED_FAMILY_FACES: WebFamilyFace[] = [
     name: "Kiran Pancholi",
     relation: "PARENT",
     matchedPhotos: 14,
-    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-01.jpg",
+    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-01.jpg",
     autoMatch: true,
   },
 ];
@@ -271,13 +271,13 @@ const SEED_CLOSE_FRIENDS: WebCloseFriend[] = [
     id: "cf-1",
     name: "Parth & Prashansha",
     sharedEvents: 2,
-    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/oberoi/oberoi-02.jpg",
+    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/oberoi/oberoi-02.jpg",
   },
   {
     id: "cf-2",
     name: "Rohan Mehta",
     sharedEvents: 1,
-    avatarUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
+    avatarUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg",
   },
 ];
 
@@ -343,26 +343,6 @@ type StoreValue = {
 };
 
 const StudioStoreContext = createContext<StoreValue | null>(null);
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://purusharth-studio-api.purusharth-studio.workers.dev";
-
-async function syncApi(path: string, options: RequestInit = {}, role = "owner") {
-  try {
-    const res = await fetch(`${API_URL}${path}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        "x-actor-role": role,
-        ...(options.headers || {}),
-      },
-    });
-    return res.ok ? res.json() : null;
-  } catch {
-    return null;
-  }
-}
 
 export function StudioStoreProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<WebEvent[]>(SEED_EVENTS);
@@ -532,68 +512,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           // ignore
         }
       }
-
-      const remote = (await syncApi("/api/bootstrap")) as {
-        events?: Array<Record<string, unknown>>;
-        photos?: Array<Record<string, unknown>>;
-        favouriteIds?: string[];
-      } | null;
-      if (!alive || !remote) return;
-      if (Array.isArray(remote.events) && remote.events.length > 0) {
-        const mapped = remote.events.map((e) => ({
-          id: String(e.id),
-          code: String(e.code),
-          title: String(e.title),
-          date: String(e.date),
-          category: String(e.category),
-          photoCount: Number(e.photo_count ?? 0),
-          accessLabel: (e.access_label as EventAccessRole) ?? "Guest Access",
-          isPublic:
-            e.is_public !== undefined
-              ? Boolean(e.is_public)
-              : String(e.id) === "parth-prashansha",
-          newPhotosCount: Number(e.new_photos_count ?? 0) || undefined,
-          coverUrl: String(e.cover_url),
-          matchedCount: Number(e.matched_count ?? 0),
-          allowGuestUploads: Boolean(e.allow_guest_uploads),
-          destination: (e.destination as WebEvent["destination"]) ?? "Both",
-        }));
-        const remoteIds = new Set(mapped.map((m) => m.id));
-        const extraPublic = SEED_EVENTS.filter((s) => s.isPublic && !remoteIds.has(s.id));
-        setEvents((prev) => {
-          const localOnly = prev.filter((e) => !remoteIds.has(e.id) && !SEED_EVENTS.some((s) => s.id === e.id));
-          return [...localOnly, ...mapped, ...extraPublic];
-        });
-      }
-      if (Array.isArray(remote.photos) && remote.photos.length > 0) {
-        const mappedPhotos = remote.photos.map((p) => ({
-          id: String(p.id),
-          eventId: String(p.event_id),
-          url: String(p.url),
-          caption: String(p.caption),
-          category: String(p.category),
-          dateGroup: String(p.date_group),
-          matchedFace: Boolean(p.matched_face),
-          moderationStatus: (p.moderation_status as ModerationStatus) ?? "approved",
-          uploadedBy: String(p.uploaded_by ?? "Purusharth Studio"),
-          countsTowardUserQuota: Boolean(p.counts_toward_user_quota),
-          sizeMb: Number(p.size_mb ?? 0),
-        }));
-        const photoIds = new Set(mappedPhotos.map((p) => p.id));
-        const extraPhotos = SEED_PHOTOS.filter((s) => s.id.startsWith("pub-") && !photoIds.has(s.id));
-        setPhotos((prev) => {
-          const localBlobPhotos = prev.filter((p) => Boolean(p.blobStorageKey));
-          const localIds = new Set(localBlobPhotos.map((p) => p.id));
-          return [
-            ...localBlobPhotos,
-            ...mappedPhotos.filter((p) => !localIds.has(p.id)),
-            ...extraPhotos.filter((p) => !localIds.has(p.id)),
-          ];
-        });
-      }
-      if (Array.isArray(remote.favouriteIds)) {
-        setFavouriteIds(remote.favouriteIds);
-      }
     })();
     return () => {
       alive = false;
@@ -742,7 +660,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           matchedPhotos: 0,
           avatarUrl:
             options?.avatarUrl ||
-            "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-03.jpg",
+            "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-03.jpg",
           autoMatch: true,
           selfieSignature: options?.selfieSignature,
         };
@@ -761,7 +679,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         setFamilyFaces((prev) => prev.map((f) => (f.id === id ? { ...f, autoMatch: !f.autoMatch } : f))),
       removeFamilyFace: (id) => setFamilyFaces((prev) => prev.filter((f) => f.id !== id)),
       toggleFavourite: (id) => {
-        void syncApi("/api/favourites/toggle", { method: "POST", body: JSON.stringify({ photoId: id }) });
         setFavouriteIds((prev) => {
           const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
           window.localStorage.setItem("ps_favs", JSON.stringify(next));
@@ -832,7 +749,7 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           category: category.trim() || "Wedding",
           photoCount: 0,
           accessLabel: "Full Access",
-          coverUrl: "https://purusharth-studio-api.purusharth-studio.workers.dev/media/events/udaipur/udaipur-01.jpg",
+          coverUrl: "https://purusharth-studio.rahulpranami.in/events/udaipur/udaipur-01.jpg",
           matchedCount: 0,
           allowGuestUploads: true,
           destination: "Cloud R2",
@@ -843,12 +760,10 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         return created;
       },
       updateEvent: (id, patch) => {
-        void syncApi(`/api/events/${id}`, { method: "PATCH", body: JSON.stringify(patch) }, demoRole);
         setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
         log("EVENT_UPDATE", `Updated event ${id}`);
       },
       addParticipant: (eventId, name, email, role) => {
-        void syncApi("/api/participants", { method: "POST", body: JSON.stringify({ eventId, name, email, role }) }, demoRole);
         const created: WebParticipant = {
           id: `u-${Date.now()}`,
           eventId,
@@ -922,7 +837,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
           nowIso: new Date().toISOString(),
           policy: { autoApproveStaff, quarantineRetentionDays: 30 },
         });
-        void syncApi("/api/photos", { method: "POST", body: JSON.stringify({ eventId, caption, category }) }, demoRole);
         const created: WebPhoto = {
           id,
           eventId,
@@ -1054,7 +968,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         return created;
       },
       approvePhoto: (id) => {
-        void syncApi(`/api/photos/${id}/approve`, { method: "POST" }, demoRole);
         const nowIso = new Date().toISOString();
         setPhotos((prev) => {
           const next = prev.map((p) => {
@@ -1093,7 +1006,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("APPROVE", `Approved upload ${id} into gallery`);
       },
       batchApprove: (ids) => {
-        void syncApi("/api/photos/batch-approve", { method: "POST" }, demoRole);
         const targetSet = ids ? new Set(ids) : null;
         const nowIso = new Date().toISOString();
         const count = targetSet
@@ -1133,7 +1045,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("APPROVE", `Batch approved ${count} uploads`);
       },
       rejectPhoto: (id, reason) => {
-        void syncApi(`/api/photos/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }, demoRole);
         const nowIso = new Date().toISOString();
         setPhotos((prev) => {
           const next = prev.map((p) => {
@@ -1246,7 +1157,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         return { purgedCount, freedBytes };
       },
       changeRole: (participantId, role) => {
-        void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ role }) }, demoRole);
         const normalised = normalizeToFourRole(role);
         setParticipants((prev) => {
           const next = prev.map((p) => (p.id === participantId ? { ...p, role: normalised } : p));
@@ -1260,7 +1170,6 @@ export function StudioStoreProvider({ children }: { children: React.ReactNode })
         log("ROLE_CHANGE", `Updated participant ${participantId} to ${normalised}`);
       },
       changeQuota: (participantId, quotaMb) => {
-        void syncApi(`/api/participants/${participantId}`, { method: "PATCH", body: JSON.stringify({ quota_mb: quotaMb }) }, demoRole);
         setParticipants((prev) => {
           const next = prev.map((p) => (p.id === participantId ? { ...p, quotaMb } : p));
           try {
